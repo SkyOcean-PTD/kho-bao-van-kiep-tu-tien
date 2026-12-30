@@ -1,7 +1,8 @@
 {
-  "version": "3.4.1",
+  "version": "3.4.2",
   "gameVersion": "0.3.6d",
-  "jsUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/main.js",
-  "yamlUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "Bản v3.4.1: Khắc phục hiển thị tên Tông Môn, đổi Radar sang định vị trực tiếp trên bản đồ game (bỏ thanh ghim nổi), nâng cấp so sánh Kinh Mạch theo 7 chỉ số thực chiến (Linh lực, Tốc độ, Khí huyết %, Hộ thể %, Đột phá %, Kháng tâm ma %, Uy lực chiêu), và làm gọn đẹp nút bấm mở mod."
+  "apiVersion": 1,
+  "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
+  "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
+  "changelog": "v3.4.2: Radar & định vị chuẩn gốc (bayToi + guide), mở sương mù bản đồ, Tự xếp Kinh Mạch 3 mục tiêu & Bộ 1-3 bằng lệnh gốc, Hỗ trợ Đạo lữ & Cầu tự 100%, Xóa dược kháng/sẹo đột phá, Bản Mệnh Pháp Bảo, Linh điền & Lưu cứu hộ 1 chạm."
 }
