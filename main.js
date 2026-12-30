@@ -2,11 +2,11 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.1.0';
-  const TARGET_GAME_VER = '0.3.5';
+  const MOD_VER = '3.1.1';
+  const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
-  const DEFAULT_UPDATE_URL = ''; // Dán link raw GitHub tới file version.json của bạn vào đây (hoặc nhập trong tab Hệ Thống)
+  const DEFAULT_UPDATE_URL = 'https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/version.json';
 
   const ELEMENTS = [
     { id: 'all', label: 'Tất cả', color: '#94a3b8' },
