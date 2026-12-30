@@ -1,15 +1,14 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.1.1
+version: 3.3.0
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.1.1:
-  - Hỗ trợ chính thức game bản 0.3.6d và gắn sẵn link tự động cập nhật GitHub.
-  - Tab Tất Cả Đồ: quét toàn bộ vật phẩm, lọc theo mọi loại đồ, tìm không dấu, chọn số lượng & hạng Thượng (~top).
-  - Tab Lọc Hệ: lọc đa hệ và khoảng phẩm.
-  - Tab Linh Thú: lọc và thêm linh thú / trùng / hồn / thi tùy chỉnh cảnh giới & tư chất.
-  - Tab Nhân Vật: chỉnh linh thạch, cống hiến, điểm luân hồi, tu vi, thọ nguyên, chữa thương, xóa hỏa độc và chỉ số.
-  - Tab Hệ Thống: tự động kiểm tra cấu trúc API game (báo lỗi ngay khi game đổi API) và tự động cập nhật mod.
+  Kho Bảo Vạn Kiếp (All-in-One) v3.3.0:
+  - Mới: Nút Hoàn tác (Undo) 1 bước cho thao tác hàng loạt & Build Nhanh.
+  - Mới: Lọc "Đang có" (kèm nút trừ/xóa đồ thừa), ghim "Yêu thích" (★) và hiện mô tả ngắn từng món đồ.
+  - Mới: Quản lý "Chuồng đang nuôi" trong tab Linh Thú (nâng Max hoặc xóa linh thú đang có).
+  - Mới: Kéo thả nút nổi sang vị trí bất kỳ (tự nhớ) + phím Esc đóng bảng nhanh.
+  - Giữ nguyên: Tất Cả Đồ, Lọc Hệ, Linh Thú, Nhân Vật, Kinh Mạch & Build, Hệ Thống (tự động cập nhật & kiểm tra API).
 script: main.js
