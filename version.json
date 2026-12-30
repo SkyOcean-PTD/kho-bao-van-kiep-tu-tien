@@ -1,7 +1,7 @@
 {
-  "version": "3.4.0",
+  "version": "3.4.1",
   "gameVersion": "0.3.6d",
   "jsUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "Bản v3.4.0 hoàn thiện đầy đủ: Gom 6 tab gọn gàng, sửa chuẩn tìm kiếm & Lọc Hệ chặt, thêm Dọn Túi Nhanh có bảo vệ đồ quan trọng, mở rộng Chỉ số sức mạnh/tu luyện + Max an toàn, tách 5 nhóm Linh thú + Max đồng bộ, thêm Tự Xếp Kinh Mạch Tối Ưu (có bộ lọc Đường tu/Món tà/Món nghịch/Đồ kho/Luôn giữ/Luôn bỏ + bảng so sánh Trước/Sau + Undo 3 bước), và Radar Sự Kiện/Tông Môn có ghim chỉ đường."
+  "changelog": "Bản v3.4.1: Khắc phục hiển thị tên Tông Môn, đổi Radar sang định vị trực tiếp trên bản đồ game (bỏ thanh ghim nổi), nâng cấp so sánh Kinh Mạch theo 7 chỉ số thực chiến (Linh lực, Tốc độ, Khí huyết %, Hộ thể %, Đột phá %, Kháng tâm ma %, Uy lực chiêu), và làm gọn đẹp nút bấm mở mod."
 }

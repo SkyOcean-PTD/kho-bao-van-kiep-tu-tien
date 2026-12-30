@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.0';
+  const MOD_VER = '3.4.1';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -100,7 +100,6 @@
     { id: 'the_chat.pham_the', label: 'Phàm thể' }
   ];
 
-  // Quan hệ Ngũ Hành / Dị hệ tương sinh & tương khắc cho Kinh Mạch
   const SYNERGY_MAP = {
     kim: ['thuy', 'bang', 'loi'],
     thuy: ['moc', 'bang'],
@@ -129,9 +128,8 @@
   let LAST_API_REPORT = null;
   let UPDATE_INFO = { status: 'idle', msg: 'Chưa kiểm tra', remote: null };
   let UNDO_SNAPSHOT = null;
-  let KM_HISTORY = []; // Tối đa 3 bản lưu gần nhất cho Tự xếp kinh mạch
+  let KM_HISTORY = [];
   let KM_PREVIEW = null;
-  let PINNED_TARGET = null; // Mục tiêu đang ghim chỉ đường (phiên hiện tại)
 
   // ===== CHUẨN HÓA TÌM KIẾM =====
   function normText(s) {
@@ -155,7 +153,15 @@
     return true;
   }
 
-  // ===== LƯU CỤC BỘ (GIỮ NGUYÊN LOCALSTORAGE CŨ) =====
+  function fmtNumVi(n, dec) {
+    const v = Number(n) || 0;
+    return v.toLocaleString('vi-VN', {
+      minimumFractionDigits: dec ? 1 : 0,
+      maximumFractionDigits: dec ? 1 : 0
+    });
+  }
+
+  // ===== LƯU CỤC BỘ =====
   function loadFavs() {
     try {
       const arr = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
@@ -436,7 +442,7 @@
     return lines.join('\n');
   }
 
-  // ===== TỰ ĐỘNG CẬP NHẬT MOD (INDEXEDDB tu-tien-mods) =====
+  // ===== TỰ ĐỘNG CẬP NHẬT MOD =====
   function openIdb(name) {
     return new Promise((resolve, reject) => {
       const rq = indexedDB.open(name);
@@ -525,9 +531,7 @@
       if (!jsResp.ok) throw new Error('Không tải được file JS (HTTP ' + jsResp.status + ')');
       const newJsText = await jsResp.text();
 
-      try {
-        new Function(newJsText);
-      } catch (syntaxErr) {
+      try { new Function(newJsText); } catch (syntaxErr) {
         throw new Error('File JS tải về bị lỗi cú pháp: ' + syntaxErr.message);
       }
 
@@ -542,21 +546,11 @@
 
       const db = await openIdb('tu-tien-mods');
       try {
-        if (!db.objectStoreNames.contains('mods')) {
-          throw new Error('Kho mod không có bảng "mods".');
-        }
+        if (!db.objectStoreNames.contains('mods')) throw new Error('Kho mod không có bảng "mods".');
         const cur = await idbTx(db, 'mods', 'readonly', (s) => s.get(MOD_ID));
-        if (!cur) {
-          throw new Error('Mod chưa nằm trong kho IndexedDB (nếu chép tay vào thư mục mods hãy chép đè file mới).');
-        }
-
+        if (!cur) throw new Error('Mod chưa nằm trong kho IndexedDB.');
         const enc = new TextEncoder();
-        const rec = Object.assign({}, cur, {
-          id: MOD_ID,
-          version: remote.version,
-          updatedAt: Date.now()
-        });
-
+        const rec = Object.assign({}, cur, { id: MOD_ID, version: remote.version, updatedAt: Date.now() });
         if (cur.files && typeof cur.files === 'object') {
           const nextFiles = Object.assign({}, cur.files);
           nextFiles['main.js'] = enc.encode(newJsText).buffer;
@@ -565,7 +559,6 @@
         } else {
           rec.code = newJsText;
         }
-
         await idbTx(db, 'mods', 'readwrite', (s) => s.put(rec));
       } finally {
         db.close();
@@ -589,6 +582,7 @@
     }
   }
 
+  // ===== NÚT BẤM MỞ MOD GỌN ĐẸP (v3.4.1) =====
   function updateFabBadge() {
     const btn = document.getElementById('btn-kho-bao-van-kiep');
     if (!btn) return;
@@ -596,28 +590,22 @@
     const hasUpd = UPDATE_INFO && UPDATE_INFO.status === 'available';
 
     if (hasErr) {
-      btn.textContent = '🎁 Kho Bảo · 🔴 Lỗi API';
-      btn.style.borderColor = '#f87171';
-      btn.style.background = 'linear-gradient(135deg, #7f1d1d, #991b1b)';
+      btn.innerHTML = '<span class="kbvk-fab-dot err"></span><span>Kho Bảo</span>';
+      btn.style.borderColor = 'rgba(248, 113, 113, 0.75)';
     } else if (hasUpd) {
-      btn.textContent = `🎁 Kho Bảo · ⬆ v${UPDATE_INFO.remote.version}`;
-      btn.style.borderColor = '#4ade80';
-      btn.style.background = 'linear-gradient(135deg, #14532d, #15803d)';
+      btn.innerHTML = '<span class="kbvk-fab-dot upd"></span><span>Kho Bảo</span>';
+      btn.style.borderColor = 'rgba(74, 222, 128, 0.75)';
     } else {
-      btn.textContent = '🎁 Kho Bảo Vạn Kiếp';
-      btn.style.borderColor = '#7dd3fc';
-      btn.style.background = 'linear-gradient(135deg, #0c4a6e, #0369a1)';
+      btn.innerHTML = '<span class="kbvk-fab-ico">✦</span><span>Kho Bảo</span>';
+      btn.style.borderColor = 'rgba(125, 211, 252, 0.45)';
     }
   }
 
-  // ===== TRẠNG THÁI GIAO DIỆN GỌN (6 TAB CHÍNH) =====
   const UI_STATE = {
-    tab: 'kho_do', // 'kho_do' | 'familiars' | 'stats' | 'kinh_mach' | 'radar_npc' | 'system'
-    // Sub-tabs
-    khoSub: 'all', // 'all' | 'elem' | 'clean'
-    famView: 'owned', // 'owned' | 'catalog'
-    radarSub: 'events', // 'events' | 'sects' | 'npc'
-    // Kho đồ: All items
+    tab: 'kho_do',
+    khoSub: 'all',
+    famView: 'owned',
+    radarSub: 'events',
     allType: 'all',
     allGrade: 'all',
     allSearch: '',
@@ -627,7 +615,6 @@
     allLimit: 100,
     allOwnedOnly: false,
     allFavOnly: false,
-    // Kho đồ: Lọc Hệ (chặt)
     itemElems: new Set(['bang']),
     minGrade: 1,
     maxGrade: 8,
@@ -638,11 +625,9 @@
     itemQuality: '',
     itemOwnedOnly: false,
     itemFavOnly: false,
-    // Dọn túi nhanh
     cleanMinGrade: 1,
     cleanMaxGrade: 2,
     cleanType: 'all',
-    // Linh thú
     famOwnedKind: 'all',
     famOwnedSearch: '',
     famElems: new Set(['bang']),
@@ -653,11 +638,9 @@
     famTargetStage: 3,
     famAptitude: 4,
     famQty: 1,
-    // Kinh mạch
     kmTargetElem: 'bang',
-    kmPickerMode: null, // null | 'keep' | 'ban'
+    kmPickerMode: null,
     kmPickerSearch: '',
-    // Radar & NPC
     radarSearch: '',
     npcSearch: '',
     npcLimit: 80
@@ -672,7 +655,6 @@
     return { meta, run, nv, ctx };
   }
 
-  // ===== ĐỌC THẺ HỆ CHẶT (CHỈ LẤY MÓN CÓ THẺ HỆ CHUẨN) =====
   function getObjElements(obj) {
     const res = [];
     if (!obj) return res;
@@ -692,10 +674,7 @@
   function matchElementsStrict(obj, selectedSet) {
     if (selectedSet.has('all') || selectedSet.size === 0) return true;
     const elems = getObjElements(obj);
-    // Không gắn thẻ hệ -> bỏ qua nếu người dùng đang lọc theo hệ cụ thể (trừ khi chọn đúng 'vo_sac')
-    if (elems.length === 0) {
-      return selectedSet.has('vo_sac');
-    }
+    if (elems.length === 0) return selectedSet.has('vo_sac');
     for (const e of elems) {
       if (selectedSet.has(e)) return true;
     }
@@ -738,11 +717,7 @@
       if (ib !== -1) return 1;
       return counts[b] - counts[a];
     });
-    return keys.map((k) => ({
-      id: k,
-      label: (TYPE_LABELS[k] || k) + ' (' + counts[k] + ')',
-      count: counts[k]
-    }));
+    return keys.map((k) => ({ id: k, label: (TYPE_LABELS[k] || k) + ' (' + counts[k] + ')', count: counts[k] }));
   }
 
   function getAllFilteredItems(ctx, nv) {
@@ -790,7 +765,6 @@
     return list;
   }
 
-  // ===== DANH SÁCH KHÓA AN TOÀN KHI DỌN TÚI =====
   function getProtectedItemIds(nv, ctx) {
     const locked = new Set();
     if (!nv) return locked;
@@ -828,20 +802,12 @@
       const pham = it ? (Number(it.pham) || 1) : 1;
       if (pham < UI_STATE.cleanMinGrade || pham > UI_STATE.cleanMaxGrade) return;
       if (UI_STATE.cleanType !== 'all' && !matchItemType(base, it, UI_STATE.cleanType)) return;
-      list.push({
-        rawKey,
-        base,
-        qty,
-        pham,
-        ten: (it && it.ten) || rawKey,
-        cat: getItemCategory(base, it)
-      });
+      list.push({ rawKey, base, qty, pham, ten: (it && it.ten) || rawKey, cat: getItemCategory(base, it) });
     });
     list.sort((a, b) => a.pham - b.pham || a.ten.localeCompare(b.ten, 'vi'));
     return list;
   }
 
-  // ===== LINH THÚ =====
   function detectFamKind(id, en) {
     const loai = String(en.loai || en.kind || en.nhom || '');
     if (/trung|co|insect/.test(loai)) return 'trung';
@@ -870,11 +836,7 @@
     fam.skillSlots = Math.max(3, curSkills, Number(fam.skillSlots) || 0);
     fam.traitSlots = Math.max(3, curTraits, Number(fam.traitSlots) || 0);
     if (!Array.isArray(fam.passives) || fam.passives.length === 0) {
-      fam.passives = [
-        { id: 'might', tier: 4 },
-        { id: 'agile', tier: 4 },
-        { id: 'resolve', tier: 4 }
-      ];
+      fam.passives = [{ id: 'might', tier: 4 }, { id: 'agile', tier: 4 }, { id: 'resolve', tier: 4 }];
     } else {
       fam.passives.forEach((p) => { if (p && typeof p === 'object') p.tier = Math.max(4, Number(p.tier) || 0); });
     }
@@ -907,10 +869,7 @@
     const cur = Number(nv.tuiDo[finalId]) || 0;
     const n = Math.max(1, Math.floor(Number(qty) || 1));
     if (mode === 'min') {
-      if (cur < n) {
-        nv.tuiDo[finalId] = n;
-        return true;
-      }
+      if (cur < n) { nv.tuiDo[finalId] = n; return true; }
       return false;
     } else {
       nv.tuiDo[finalId] = cur + n;
@@ -925,7 +884,6 @@
     const rawSkills = Array.isArray(en.chieu) ? en.chieu : (Array.isArray(en.skills) ? en.skills : []);
     const skills = rawSkills.slice(0, 3);
     const elem = item.elems[0] || 'vo_sac';
-
     for (let i = 0; i < n; i++) {
       const fam = {
         id: 'fam_' + Math.random().toString(36).slice(2, 8),
@@ -942,11 +900,7 @@
         traitSlots: 3,
         bond: 100,
         temper: 'hien',
-        passives: [
-          { id: 'might', tier: 4 },
-          { id: 'agile', tier: 4 },
-          { id: 'resolve', tier: 4 }
-        ]
+        passives: [{ id: 'might', tier: 4 }, { id: 'agile', tier: 4 }, { id: 'resolve', tier: 4 }]
       };
       if (item.kind === 'trung') fam.swarm = 100;
       nv.familiars.push(fam);
@@ -954,25 +908,20 @@
     return n;
   }
 
-  // ===== TỰ XẾP KINH MẠCH TỐI ƯU =====
+  // ===== TỰ XẾP KINH MẠCH TỐI ƯU + SO SÁNH CHỈ SỐ THỰC CHIẾN (v3.4.1) =====
   const KM_GRID_N = 11;
 
   function parseItemShape(it) {
     if (!it) return null;
     const raw = it.hinh || it.shape || it.o || it.cells || it.manh || it.grid;
     if (Array.isArray(raw) && raw.length > 0) {
-      // Định dạng mảng tọa độ [[x,y], ...] hoặc [{x,y}, ...]
       if (Array.isArray(raw[0]) && typeof raw[0][0] === 'number' && raw[0].length === 2 && raw.every((c) => Array.isArray(c) && c.length === 2)) {
-        // Phân biệt ma trận 2x2 [[1,1],[1,0]] vs tọa độ [[0,0],[1,0]]
         const isMatrix = raw.every((r) => r.every((v) => v === 0 || v === 1)) && raw.length === 2 && (raw[0][0] === 0 || raw[0][1] === 0 || raw[1][0] === 0 || raw[1][1] === 0) && raw.some((r) => r[0] === 1 || r[1] === 1);
-        if (!isMatrix) {
-          return normalizeCells(raw.map((c) => [c[0], c[1]]));
-        }
+        if (!isMatrix) return normalizeCells(raw.map((c) => [c[0], c[1]]));
       }
       if (typeof raw[0] === 'object' && raw[0] !== null && 'x' in raw[0] && 'y' in raw[0]) {
         return normalizeCells(raw.map((c) => [Number(c.x) || 0, Number(c.y) || 0]));
       }
-      // Ma trận 2D [[1,0],[1,1]]
       if (Array.isArray(raw[0])) {
         const pts = [];
         for (let y = 0; y < raw.length; y++) {
@@ -982,7 +931,6 @@
         }
         if (pts.length) return normalizeCells(pts);
       }
-      // Mảng chuỗi ["##", ".#"]
       if (typeof raw[0] === 'string') {
         const pts = [];
         for (let y = 0; y < raw.length; y++) {
@@ -1012,9 +960,7 @@
   function rotateCells(cells, rot) {
     let cur = cells.map(([x, y]) => [x, y]);
     const r = ((rot % 4) + 4) % 4;
-    for (let i = 0; i < r; i++) {
-      cur = cur.map(([x, y]) => [-y, x]);
-    }
+    for (let i = 0; i < r; i++) cur = cur.map(([x, y]) => [-y, x]);
     return normalizeCells(cur);
   }
 
@@ -1035,11 +981,44 @@
 
   function isValidKmCell(km, x, y) {
     if (x < 0 || y < 0 || x >= KM_GRID_N || y >= KM_GRID_N) return false;
-    if (x === 5 && y === 5) return false; // Trung tâm Đan Điền bị khóa
-    if (Math.abs(x - 5) + Math.abs(y - 5) > 8) return false; // Bát giác kinh mạch
+    if (x === 5 && y === 5) return false;
+    if (Math.abs(x - 5) + Math.abs(y - 5) > 8) return false;
     const idx = y * KM_GRID_N + x;
     if (Array.isArray(km.trangThai) && km.trangThai[idx] !== 'thong') return false;
     return true;
+  }
+
+  function extractItemCombatStats(it) {
+    const out = { linhLuc: 0, tocDo: 0, khiHuyet: 0, hoThe: 0, dotPha: 0, khangTamMa: 0, uyLuc: 0 };
+    if (!it) return out;
+    const bags = [it, it.chiSo, it.stats, it.buff, it.hieuUng, it.effects, it.passive].filter((b) => b && typeof b === 'object');
+    const pick = (keys) => {
+      for (const b of bags) {
+        for (const k of keys) {
+          if (typeof b[k] === 'number' && !Number.isNaN(b[k])) return b[k];
+        }
+      }
+      return 0;
+    };
+    const toPct = (v) => (Math.abs(v) > 0 && Math.abs(v) <= 2 ? v * 100 : v);
+
+    out.linhLuc = pick(['linhLuc', 'phapLuc', 'mp', 'spirit', 'mana', 'linh_luc']);
+    out.tocDo = pick(['tocDo', 'speed', 'thanPhap', 'toc_do']);
+    out.khiHuyet = toPct(pick(['khiHuyetPct', 'khiHuyet', 'hpPct', 'khi_huyet', 'hp']));
+    out.hoThe = toPct(pick(['hoThePct', 'hoThe', 'defPct', 'ho_the', 'giap']));
+    out.dotPha = toPct(pick(['dotPhaPct', 'dotPha', 'breakthrough', 'dot_pha']));
+    out.khangTamMa = toPct(pick(['khangTamMaPct', 'khangTamMa', 'antiDemon', 'khang_tam_ma']));
+    out.uyLuc = pick(['uyLuc', 'power', 'satThuong', 'dmg', 'damage', 'uy_luc']);
+
+    // Nếu item có mảng chieu / skills chứa uyLuc
+    if (out.uyLuc === 0 && Array.isArray(it.chieu)) {
+      it.chieu.forEach((c) => {
+        if (c && typeof c === 'object') {
+          out.uyLuc += Number(c.uyLuc || c.satThuong || c.power || c.dmg || 0);
+        }
+      });
+    }
+    return out;
   }
 
   function evaluateMeridianLayout(km, placements, itemsMap, pathElem) {
@@ -1047,6 +1026,8 @@
     const huyetSet = new Set(Array.isArray(km.huyetGoc) ? km.huyetGoc : []);
     const cellOwner = new Array(KM_GRID_N * KM_GRID_N).fill(-1);
     const pieceElems = [];
+    const pieceColorOk = [];
+    const pieceItems = [];
     let totalCells = 0;
     let colorMatches = 0;
     let huyetHits = 0;
@@ -1060,6 +1041,7 @@
       const elems = getObjElements(it);
       const mainEl = elems[0] || 'vo_sac';
       pieceElems.push(mainEl);
+      pieceItems.push(it);
       const pham = it ? (Number(it.pham) || 1) : 1;
       gradeScore += pham * (mainEl === pathElem ? 22 : (mainEl === 'vo_sac' ? 12 : 10));
       let matchCnt = 0;
@@ -1074,11 +1056,14 @@
           if (mau[idx] && (mau[idx] === mainEl || mau[idx] === 'vo_sac' || mainEl === 'vo_sac')) matchCnt++;
         }
       });
-      if (matchCnt === cells.length && mainEl !== 'vo_sac') colorMatches++;
+      const fullColor = matchCnt === cells.length && mainEl !== 'vo_sac';
+      pieceColorOk.push(fullColor);
+      if (fullColor) colorMatches++;
     });
 
-    // Đếm cặp kề nhau (Tương sinh / Nghịch)
     const pairs = new Set();
+    const synPerPiece = new Array(placements.length).fill(0);
+    const clashPerPiece = new Array(placements.length).fill(0);
     let synergyCount = 0;
     let clashCount = 0;
     const dirs = [[1, 0], [0, 1]];
@@ -1098,12 +1083,33 @@
           if (ea === 'vo_sac' || eb === 'vo_sac') continue;
           if ((SYNERGY_MAP[ea] && SYNERGY_MAP[ea].includes(eb)) || (SYNERGY_MAP[eb] && SYNERGY_MAP[eb].includes(ea)) || ea === eb) {
             synergyCount++;
+            synPerPiece[a]++;
+            synPerPiece[b]++;
           } else if ((CLASH_MAP[ea] && CLASH_MAP[ea].includes(eb)) || (CLASH_MAP[eb] && CLASH_MAP[eb].includes(ea))) {
             clashCount++;
+            clashPerPiece[a]++;
+            clashPerPiece[b]++;
           }
         }
       }
     }
+
+    // Tổng hợp 7 chỉ số thực chiến của bộ kinh mạch
+    const stats = { linhLuc: 0, tocDo: 0, khiHuyet: 0, hoThe: 0, dotPha: 0, khangTamMa: 0, uyLuc: 0 };
+    placements.forEach((_, pi) => {
+      const st = extractItemCombatStats(pieceItems[pi]);
+      const cMult = pieceColorOk[pi] ? 1.3 : 1.0;
+      const sMult = synPerPiece[pi] > 0 ? (1 + Math.min(0.35, synPerPiece[pi] * 0.12)) : 1.0;
+      const kMult = clashPerPiece[pi] > 0 ? Math.max(0.6, 1 - clashPerPiece[pi] * 0.15) : 1.0;
+      const mult = cMult * sMult * kMult;
+      stats.linhLuc += st.linhLuc * mult;
+      stats.tocDo += st.tocDo * mult;
+      stats.khiHuyet += st.khiHuyet * mult;
+      stats.hoThe += st.hoThe * mult;
+      stats.dotPha += st.dotPha * mult;
+      stats.khangTamMa += st.khangTamMa * mult;
+      stats.uyLuc += st.uyLuc * mult;
+    });
 
     const totalScore = Math.round(totalCells * 10 + colorMatches * 35 + synergyCount * 22 + huyetHits * 40 + gradeScore - clashCount * 50);
     return {
@@ -1113,7 +1119,8 @@
       synergyCount,
       clashCount,
       huyetHits,
-      totalScore
+      totalScore,
+      stats
     };
   }
 
@@ -1126,7 +1133,6 @@
     const keepSet = new Set(opt.keep || []);
     const banSet = new Set(opt.ban || []);
 
-    // Tập hợp ứng viên
     const poolMap = new Map();
     const addCandidate = (rawId) => {
       if (!rawId) return;
@@ -1135,7 +1141,7 @@
       const it = itemsMap.get(base);
       if (!it || !isMeridianEquippable(base, it)) return;
       const shape = parseItemShape(it);
-      if (!shape) return; // Chỉ xếp mảnh đọc được hình dạng thật để tránh đè ô
+      if (!shape) return;
       const evil = isEvilItem(base, it);
       if (!opt.allowEvil && evil && !keepSet.has(base)) return;
       const elems = getObjElements(it);
@@ -1155,9 +1161,7 @@
 
     curManh.forEach((m) => m && addCandidate(m.item));
     if (opt.useBag && nv.tuiDo) {
-      Object.keys(nv.tuiDo).forEach((k) => {
-        if ((Number(nv.tuiDo[k]) || 0) > 0) addCandidate(k);
-      });
+      Object.keys(nv.tuiDo).forEach((k) => { if ((Number(nv.tuiDo[k]) || 0) > 0) addCandidate(k); });
     }
 
     const candidates = [...poolMap.values()];
@@ -1165,7 +1169,6 @@
       return { error: 'Không đọc được hình dạng (shape) của mảnh kinh mạch từ API game hiện tại nên không thể tự xếp an toàn.' };
     }
 
-    // Sắp xếp: Luôn giữ trước -> Hệ tu -> Phẩm cao -> Mảnh lớn trước
     candidates.sort((a, b) => b.priority - a.priority || b.shape.length - a.shape.length);
 
     const mau = Array.isArray(km.mau) ? km.mau : [];
@@ -1195,7 +1198,6 @@
               if (occ[idx] !== -1) { ok = false; break; }
               if (mau[idx] && (mau[idx] === cand.mainEl || (cand.mainEl === 'vo_sac' && mau[idx] === opt.pathElem))) colorHit++;
               if (huyetSet.has(idx)) huyetHit++;
-              // Kiểm tra kề với các mảnh đã đặt
               const nb = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
               for (const [nx, ny] of nb) {
                 if (nx < 0 || ny < 0 || nx >= KM_GRID_N || ny >= KM_GRID_N) continue;
@@ -1214,9 +1216,7 @@
             if (!opt.allowClash && clashHit > 0 && !cand.isKeep) continue;
 
             const score = colorHit * 28 + (colorHit === cells.length ? 30 : 0) + synHit * 22 + huyetHit * 35 - clashHit * 60 + neighborSeen.size * 5;
-            if (!best || score > best.score) {
-              best = { x, y, xoay: rot, cells, score };
-            }
+            if (!best || score > best.score) best = { x, y, xoay: rot, cells, score };
           }
         }
       }
@@ -1231,7 +1231,6 @@
 
     const before = evaluateMeridianLayout(km, curManh, itemsMap, opt.pathElem);
     const after = evaluateMeridianLayout(km, placements, itemsMap, opt.pathElem);
-
     const oldIds = new Set(curManh.map((m) => String(m.item).split('~')[0]));
     const newIds = new Set(placements.map((m) => String(m.item).split('~')[0]));
     const addedNames = [...newIds].filter((id) => !oldIds.has(id)).map((id) => (itemsMap.get(id) && itemsMap.get(id).ten) || id);
@@ -1240,17 +1239,122 @@
     return { placements, before, after, addedNames, removedNames };
   }
 
-  // ===== RADAR SỰ KIỆN & TÔNG MÔN =====
-  function getPlaceName(ctx, slotId) {
+  // ===== ĐỌC TÊN ĐỊA ĐIỂM / TÔNG MÔN & ĐỊNH VỊ BẢN ĐỒ GAME (v3.4.1) =====
+  function lookupMapObj(container, key) {
+    if (!container || !key) return null;
+    if (typeof container.get === 'function') return container.get(key) || null;
+    if (typeof container === 'object') return container[key] || null;
+    return null;
+  }
+
+  function resolvePlaceName(run, ctx, slotId) {
     if (!slotId) return '?';
     try {
-      const places = ctx && (ctx.places || (ctx.map && ctx.map.nodes) || (ctx.world && ctx.world.nodes));
-      if (places) {
-        const p = typeof places.get === 'function' ? places.get(slotId) : places[slotId];
-        if (p && (p.ten || p.name)) return p.ten || p.name;
+      if (run && run.tongMon && run.tongMon.slot === slotId) {
+        const tn = run.tongMon.ten || run.tongMon.name;
+        if (tn) return tn;
+      }
+      const sources = [
+        ctx && ctx.world && ctx.world.slots,
+        ctx && ctx.world && ctx.world.nodes,
+        ctx && ctx.world && ctx.world.places,
+        ctx && ctx.world && ctx.world.factions,
+        ctx && ctx.world && ctx.world.bySlot,
+        ctx && ctx.map && ctx.map.slots,
+        ctx && ctx.map && ctx.map.nodes,
+        ctx && ctx.map && ctx.map.places,
+        ctx && ctx.places,
+        ctx && ctx.nodes,
+        ctx && ctx.factions,
+        ctx && ctx.content && ctx.content.places,
+        ctx && ctx.content && ctx.content.factions,
+        ctx && ctx.content && ctx.content.tongMon,
+        run && run.nodes,
+        run && run.factionLive
+      ];
+      for (const src of sources) {
+        const obj = lookupMapObj(src, slotId);
+        if (!obj || typeof obj !== 'object') continue;
+        const n = obj.ten || obj.name || obj.title || obj.label || obj.factionName || obj.placeName || (obj.faction && (obj.faction.ten || obj.faction.name));
+        if (n && typeof n === 'string' && n !== slotId) return n;
+        const fid = obj.factionId || obj.tongMonId || obj.id;
+        if (fid && fid !== slotId) {
+          const fObj = lookupMapObj(ctx && ctx.content && ctx.content.factions, fid)
+            || lookupMapObj(ctx && ctx.world && ctx.world.factions, fid);
+          if (fObj && (fObj.ten || fObj.name)) return fObj.ten || fObj.name;
+        }
       }
     } catch (_) {}
     return slotId;
+  }
+
+  function focusSlotOnGameMap(slotId, placeName) {
+    closeModal();
+    let handled = false;
+    try {
+      const t = TT_REF;
+      const tryCall = (obj, fns) => {
+        if (!obj) return false;
+        for (const fn of fns) {
+          if (typeof obj[fn] === 'function') {
+            try {
+              obj[fn](slotId);
+              return true;
+            } catch (_) {}
+          }
+        }
+        return false;
+      };
+      handled = tryCall(t && t.ui, ['focusSlot', 'focusNode', 'panToSlot', 'panTo', 'selectSlot', 'highlightSlot', 'openMapAt'])
+        || tryCall(t && t.map, ['focus', 'focusSlot', 'panTo', 'highlight', 'select'])
+        || tryCall(t && t.game, ['focusSlot', 'focusNode', 'panToSlot', 'selectSlot']);
+    } catch (_) {}
+
+    // Fallback: tìm trực tiếp phần tử địa điểm trên DOM/SVG bản đồ game và căn giữa + hiện vòng tròn định vị
+    if (!handled) {
+      try {
+        const selectors = [
+          `[data-slot="${slotId}"]`,
+          `[data-node="${slotId}"]`,
+          `[data-id="${slotId}"]`
+        ];
+        let el = null;
+        for (const s of selectors) {
+          el = document.querySelector(s);
+          if (el) break;
+        }
+        if (!el && placeName && placeName !== slotId) {
+          const q = normText(placeName);
+          const labels = document.querySelectorAll('svg text, .map-node, .map-label, [class*="map"] button, [class*="map"] span');
+          for (const node of labels) {
+            if (normText(node.textContent) === q) { el = node; break; }
+          }
+        }
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const ring = document.createElement('div');
+            ring.className = 'kbvk-map-ping';
+            ring.style.left = (rect.left + rect.width / 2) + 'px';
+            ring.style.top = (rect.top + rect.height / 2) + 'px';
+            document.body.appendChild(ring);
+            setTimeout(() => ring.remove(), 4500);
+            handled = true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('tt:focus-slot', { detail: { slot: slotId, place: placeName } }));
+    } catch (_) {}
+
+    if (handled) {
+      showToast(`🧭 Đã định vị ${placeName} trên bản đồ!`);
+    } else {
+      showToast(`🧭 Mục tiêu: ${placeName} (${slotId}) — Hãy mở Bản đồ (M) để xem vị trí!`);
+    }
   }
 
   function scanRadarEvents(run, ctx) {
@@ -1268,7 +1372,6 @@
         const evObj = evMap && typeof evMap.get === 'function' ? evMap.get(evId) : null;
         const evName = (evObj && (evObj.ten || evObj.title || evObj.name)) || evId;
         const rem = node.hetHanNam ? Math.max(0, Number(node.hetHanNam) - now) : null;
-        // Tìm phần thưởng nếu có trong vars
         const rewards = [];
         if (node.vars && typeof node.vars === 'object') {
           ['bao', 'dan', 'vat', 'item', 'reward'].forEach((k) => {
@@ -1282,7 +1385,7 @@
         out.push({
           kind: 'event',
           slot,
-          place: getPlaceName(ctx, slot),
+          place: resolvePlaceName(run, ctx, slot),
           title: evName,
           reward: rewards.join(', ') || 'Ngẫu nhiên / Cơ duyên',
           remainYears: rem
@@ -1305,7 +1408,7 @@
             out.push({
               kind: 'auction',
               slot,
-              place: getPlaceName(ctx, slot),
+              place: resolvePlaceName(run, ctx, slot),
               title: `🏛 Đấu Giá Hội (${openLots.length} lô mở)`,
               reward: topItems.join(', '),
               remainYears: null
@@ -1334,9 +1437,10 @@
       const head = String(f.head || '').split(':').pop() || 'Chưa rõ';
       const power = Math.round(Number(f.p) || 0);
       const isMine = slot === mySlot;
+      const resolved = resolvePlaceName(run, ctx, slot);
       out.push({
         slot,
-        place: getPlaceName(ctx, slot),
+        place: resolved,
         head,
         power,
         traits: Array.isArray(f.traits) ? f.traits.join(', ') : '',
@@ -1345,42 +1449,6 @@
     });
     out.sort((a, b) => (b.isMine - a.isMine) || (b.power - a.power));
     return out;
-  }
-
-  function updatePinHud() {
-    let hud = document.getElementById('kbvk-pin-hud');
-    if (!PINNED_TARGET) {
-      if (hud) hud.remove();
-      return;
-    }
-    if (!hud) {
-      hud = document.createElement('div');
-      hud.id = 'kbvk-pin-hud';
-      Object.assign(hud.style, {
-        position: 'fixed',
-        bottom: '56px',
-        left: '16px',
-        zIndex: '99998',
-        background: 'rgba(15, 23, 42, 0.94)',
-        color: '#e0f2fe',
-        border: '1px solid #38bdf8',
-        borderRadius: '10px',
-        padding: '7px 11px',
-        fontSize: '12px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        boxShadow: '0 4px 14px rgba(0,0,0,0.45)',
-        fontFamily: 'system-ui, sans-serif'
-      });
-      document.body.appendChild(hud);
-    }
-    hud.innerHTML = `<span>📍 <b>${PINNED_TARGET.place}</b> (${PINNED_TARGET.slot}) · ${PINNED_TARGET.title}</span>`;
-    const btnX = document.createElement('button');
-    btnX.textContent = '✕';
-    btnX.style.cssText = 'background:transparent;border:none;color:#94a3b8;cursor:pointer;font-weight:700;';
-    btnX.onclick = () => { PINNED_TARGET = null; updatePinHud(); };
-    hud.appendChild(btnX);
   }
 
   function showToast(msg) {
@@ -1417,6 +1485,38 @@
     const style = document.createElement('style');
     style.id = 'kbvk-styles';
     style.textContent = `
+      #btn-kho-bao-van-kiep {
+        position: fixed; bottom: 14px; left: 14px; z-index: 99999;
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 6px 12px; border-radius: 999px;
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        background: rgba(15, 23, 42, 0.86);
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        color: #e0f2fe; font-weight: 700; font-size: 12px; letter-spacing: 0.2px;
+        cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.42);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      #btn-kho-bao-van-kiep:hover {
+        transform: translateY(-1px);
+        border-color: #7dd3fc;
+        box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28);
+      }
+      .kbvk-fab-ico { color: #38bdf8; font-size: 13px; line-height: 1; }
+      .kbvk-fab-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+      .kbvk-fab-dot.upd { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+      .kbvk-fab-dot.err { background: #f87171; box-shadow: 0 0 8px #f87171; }
+      @keyframes kbvkPingAnim {
+        0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
+        70% { transform: translate(-50%, -50%) scale(1.35); opacity: 0.45; }
+        100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+      }
+      .kbvk-map-ping {
+        position: fixed; z-index: 100001; pointer-events: none;
+        width: 46px; height: 46px; border-radius: 50%;
+        border: 3px solid #facc15; box-shadow: 0 0 16px rgba(250, 204, 21, 0.85);
+        animation: kbvkPingAnim 1.4s ease-out infinite;
+      }
       #kbvk-overlay {
         position: fixed; inset: 0; z-index: 100000;
         background: rgba(2, 6, 23, 0.74);
@@ -1547,9 +1647,16 @@
       .kbvk-km-tile:hover { border-color: #38bdf8; }
       .kbvk-tbl { width: 100%; border-collapse: collapse; font-size: 12px; background: #020617; border-radius: 8px; overflow: hidden; }
       .kbvk-tbl th, .kbvk-tbl td { padding: 6px 8px; border-bottom: 1px solid #1e293b; text-align: center; }
+      .kbvk-tbl td:first-child { text-align: left; padding-left: 12px; color: #cbd5e1; }
       .kbvk-tbl th { background: #1e293b; color: #7dd3fc; font-weight: 700; }
       .kbvk-diff-pos { color: #4ade80; font-weight: 700; }
       .kbvk-diff-neg { color: #f87171; font-weight: 700; }
+      .kbvk-km-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+      .kbvk-km-pill {
+        background: #020617; border: 1px solid #334155; border-radius: 8px;
+        padding: 6px 8px; text-align: center; font-size: 11.5px;
+      }
+      .kbvk-km-pill b { font-size: 13.5px; color: #f1f5f9; display: block; }
     `;
     document.head.appendChild(style);
   }
@@ -1581,10 +1688,9 @@
     const modal = document.createElement('div');
     modal.id = 'kbvk-modal';
 
-    // Header
     const header = document.createElement('div');
     header.className = 'kbvk-header';
-    header.innerHTML = `<div class="kbvk-title">🎁 ${MOD_NAME} (v${MOD_VER})</div>`;
+    header.innerHTML = `<div class="kbvk-title">✦ ${MOD_NAME} (v${MOD_VER})</div>`;
     const hdrRight = document.createElement('div');
     hdrRight.style.cssText = 'display:flex;align-items:center;gap:8px;';
     if (UNDO_SNAPSHOT) {
@@ -1592,9 +1698,7 @@
       btnUndo.className = 'kbvk-btn-undo';
       btnUndo.title = `Hoàn tác "${UNDO_SNAPSHOT.label}" (${UNDO_SNAPSHOT.time})`;
       btnUndo.textContent = '↩ Hoàn tác';
-      btnUndo.onclick = () => {
-        if (performUndo(nv, meta)) renderModal();
-      };
+      btnUndo.onclick = () => { if (performUndo(nv, meta)) renderModal(); };
       hdrRight.appendChild(btnUndo);
     }
     const closeBtn = document.createElement('button');
@@ -1606,7 +1710,6 @@
     header.appendChild(hdrRight);
     modal.appendChild(header);
 
-    // 6 Tab chính gọn gàng
     const tabs = document.createElement('div');
     tabs.className = 'kbvk-tabs';
     [
@@ -1653,7 +1756,7 @@
     const footer = document.createElement('div');
     footer.className = 'kbvk-footer';
 
-    // ==================== TAB 1: KHO ĐỒ (TẤT CẢ / LỌC HỆ / DỌN TÚI) ====================
+    // ==================== TAB 1: KHO ĐỒ ====================
     if (UI_STATE.tab === 'kho_do') {
       const rowSub = document.createElement('div');
       rowSub.className = 'kbvk-row';
@@ -1692,19 +1795,13 @@
         rowTop.innerHTML = '<div class="kbvk-label">Tìm nhanh:</div>';
 
         const inpSearch = document.createElement('input');
-        inpSearch.type = 'text';
-        inpSearch.className = 'kbvk-input';
-        inpSearch.style.flex = '1';
+        inpSearch.type = 'text'; inpSearch.className = 'kbvk-input'; inpSearch.style.flex = '1';
         inpSearch.placeholder = 'Gõ tên hoặc ID (có dấu / không dấu đều khớp)...';
         inpSearch.value = UI_STATE.allSearch;
 
         const selGrade = document.createElement('select');
         selGrade.className = 'kbvk-select';
-        [
-          { v: 'all', t: 'Tất cả phẩm' },
-          { v: '6+', t: 'Tiên phẩm+ (6+)' },
-          ...GRADES.map((g) => ({ v: String(g.val), t: g.label }))
-        ].forEach((g) => {
+        [{ v: 'all', t: 'Tất cả phẩm' }, { v: '6+', t: 'Tiên phẩm+ (6+)' }, ...GRADES.map((g) => ({ v: String(g.val), t: g.label }))].forEach((g) => {
           const o = document.createElement('option');
           o.value = g.v; o.textContent = g.t;
           if (g.v === UI_STATE.allGrade) o.selected = true;
@@ -1740,15 +1837,13 @@
 
         const inpQty = document.createElement('input');
         inpQty.type = 'number'; inpQty.min = '1'; inpQty.max = '99999';
-        inpQty.className = 'kbvk-input';
-        inpQty.value = UI_STATE.allQty;
+        inpQty.className = 'kbvk-input'; inpQty.value = UI_STATE.allQty;
         inpQty.onchange = () => { UI_STATE.allQty = Math.max(1, Number(inpQty.value) || 1); };
         rowQty.appendChild(inpQty);
 
         [1, 10, 50, 99].forEach((n) => {
           const qb = document.createElement('button');
-          qb.className = 'kbvk-qbtn';
-          qb.textContent = '×' + n;
+          qb.className = 'kbvk-qbtn'; qb.textContent = '×' + n;
           qb.onclick = () => { UI_STATE.allQty = n; inpQty.value = n; };
           rowQty.appendChild(qb);
         });
@@ -1813,8 +1908,7 @@
 
               if (curQty > 0) {
                 const btnSub = document.createElement('button');
-                btnSub.className = 'kbvk-qbtn';
-                btnSub.textContent = '-';
+                btnSub.className = 'kbvk-qbtn'; btnSub.textContent = '-';
                 btnSub.onclick = () => {
                   const qn = Math.max(1, Number(inpQty.value) || 1);
                   removeSingleItem(nv, entry.id, qn);
@@ -1822,8 +1916,7 @@
                   refreshAllList();
                 };
                 const btnDel = document.createElement('button');
-                btnDel.className = 'kbvk-btn-del';
-                btnDel.textContent = '🗑';
+                btnDel.className = 'kbvk-btn-del'; btnDel.textContent = '🗑';
                 btnDel.onclick = () => {
                   removeSingleItem(nv, entry.id, Infinity);
                   showToast(`🗑 Đã xóa ${entry.ten} khỏi túi!`);
@@ -1833,8 +1926,7 @@
               }
 
               const btnOne = document.createElement('button');
-              btnOne.className = 'kbvk-add-one';
-              btnOne.textContent = '+ Thêm';
+              btnOne.className = 'kbvk-add-one'; btnOne.textContent = '+ Thêm';
               btnOne.onclick = () => {
                 const qn = Math.max(1, Number(inpQty.value) || 1);
                 addSingleItem(nv, entry.id, qn, UI_STATE.allMode, UI_STATE.allQuality);
@@ -1861,9 +1953,7 @@
             saveUndoSnapshot(nv, meta, `Thêm ${items.length} món`);
             const qn = Math.max(1, Number(inpQty.value) || 1);
             let added = 0;
-            items.forEach((entry) => {
-              if (addSingleItem(nv, entry.id, qn, UI_STATE.allMode, UI_STATE.allQuality)) added++;
-            });
+            items.forEach((entry) => { if (addSingleItem(nv, entry.id, qn, UI_STATE.allMode, UI_STATE.allQuality)) added++; });
             showToast(`✅ Đã thêm ${added} loại vật phẩm (×${qn}) vào túi đồ!`);
             renderModal();
           };
@@ -1884,9 +1974,8 @@
           c.className = 'kbvk-chip' + (UI_STATE.itemElems.has(el.id) ? ' active' : '');
           c.textContent = el.label;
           c.onclick = () => {
-            if (el.id === 'all') {
-              UI_STATE.itemElems = new Set(['all']);
-            } else {
+            if (el.id === 'all') UI_STATE.itemElems = new Set(['all']);
+            else {
               UI_STATE.itemElems.delete('all');
               if (UI_STATE.itemElems.has(el.id)) UI_STATE.itemElems.delete(el.id);
               else UI_STATE.itemElems.add(el.id);
@@ -1942,13 +2031,10 @@
         selType.onchange = () => { UI_STATE.itemType = selType.value; renderModal(); };
 
         const btnReset = document.createElement('button');
-        btnReset.className = 'kbvk-qbtn';
-        btnReset.textContent = '↺ Reset';
+        btnReset.className = 'kbvk-qbtn'; btnReset.textContent = '↺ Reset';
         btnReset.onclick = () => {
-          UI_STATE.itemElems = new Set(['all']);
-          UI_STATE.minGrade = 1; UI_STATE.maxGrade = 8;
-          UI_STATE.itemType = 'all'; UI_STATE.itemSearch = '';
-          UI_STATE.itemOwnedOnly = false; UI_STATE.itemFavOnly = false;
+          UI_STATE.itemElems = new Set(['all']); UI_STATE.minGrade = 1; UI_STATE.maxGrade = 8;
+          UI_STATE.itemType = 'all'; UI_STATE.itemSearch = ''; UI_STATE.itemOwnedOnly = false; UI_STATE.itemFavOnly = false;
           renderModal();
         };
 
@@ -1961,15 +2047,13 @@
 
         const inpQty = document.createElement('input');
         inpQty.type = 'number'; inpQty.min = '1'; inpQty.max = '99999';
-        inpQty.className = 'kbvk-input';
-        inpQty.value = UI_STATE.itemQty;
+        inpQty.className = 'kbvk-input'; inpQty.value = UI_STATE.itemQty;
         inpQty.onchange = () => { UI_STATE.itemQty = Math.max(1, Number(inpQty.value) || 1); };
         rowQty.appendChild(inpQty);
 
         [1, 10, 50, 99].forEach((n) => {
           const qb = document.createElement('button');
-          qb.className = 'kbvk-qbtn';
-          qb.textContent = '×' + n;
+          qb.className = 'kbvk-qbtn'; qb.textContent = '×' + n;
           qb.onclick = () => { UI_STATE.itemQty = n; inpQty.value = n; };
           rowQty.appendChild(qb);
         });
@@ -2000,8 +2084,7 @@
         rowSearch.className = 'kbvk-row';
         rowSearch.innerHTML = '<div class="kbvk-label">Tìm tên:</div>';
         const inpSearch = document.createElement('input');
-        inpSearch.type = 'text'; inpSearch.className = 'kbvk-input';
-        inpSearch.style.flex = '1';
+        inpSearch.type = 'text'; inpSearch.className = 'kbvk-input'; inpSearch.style.flex = '1';
         inpSearch.placeholder = 'Chỉ lọc món có gắn thẻ hệ chuẩn (món không gắn thẻ nằm ở Tất Cả Đồ)...';
         inpSearch.value = UI_STATE.itemSearch;
 
@@ -2054,8 +2137,7 @@
 
               if (curQty > 0) {
                 const btnSub = document.createElement('button');
-                btnSub.className = 'kbvk-qbtn';
-                btnSub.textContent = '-';
+                btnSub.className = 'kbvk-qbtn'; btnSub.textContent = '-';
                 btnSub.onclick = () => {
                   const qn = Math.max(1, Number(inpQty.value) || 1);
                   removeSingleItem(nv, entry.id, qn);
@@ -2063,8 +2145,7 @@
                   refreshItemList();
                 };
                 const btnDel = document.createElement('button');
-                btnDel.className = 'kbvk-btn-del';
-                btnDel.textContent = '🗑';
+                btnDel.className = 'kbvk-btn-del'; btnDel.textContent = '🗑';
                 btnDel.onclick = () => {
                   removeSingleItem(nv, entry.id, Infinity);
                   showToast(`🗑 Đã xóa ${entry.ten} khỏi túi!`);
@@ -2074,8 +2155,7 @@
               }
 
               const btnOne = document.createElement('button');
-              btnOne.className = 'kbvk-add-one';
-              btnOne.textContent = '+ Thêm';
+              btnOne.className = 'kbvk-add-one'; btnOne.textContent = '+ Thêm';
               btnOne.onclick = () => {
                 const qn = Math.max(1, Number(inpQty.value) || 1);
                 addSingleItem(nv, entry.id, qn, UI_STATE.itemMode, UI_STATE.itemQuality);
@@ -2095,9 +2175,7 @@
             saveUndoSnapshot(nv, meta, `Thêm ${items.length} món theo hệ`);
             const qn = Math.max(1, Number(inpQty.value) || 1);
             let added = 0;
-            items.forEach((entry) => {
-              if (addSingleItem(nv, entry.id, qn, UI_STATE.itemMode, UI_STATE.itemQuality)) added++;
-            });
+            items.forEach((entry) => { if (addSingleItem(nv, entry.id, qn, UI_STATE.itemMode, UI_STATE.itemQuality)) added++; });
             showToast(`✅ Đã thêm ${added} loại vật phẩm (×${qn}) vào túi đồ!`);
             renderModal();
           };
@@ -2108,10 +2186,9 @@
         footer.append(countNote, btnAddAll);
         refreshItemList();
       } else {
-        // SUB-TAB: BÁN / DỌN TÚI NHANH
         const info = document.createElement('div');
         info.className = 'kbvk-banner ok';
-        info.innerHTML = '<div><b>🛡 Tự động bảo vệ:</b> Đồ đang lắp trên Kinh Mạch, Trang bị đang mặc, Dị Hỏa, Vật phẩm Nhiệm vụ, Món Yêu thích (★) và Đồ đã khóa (lockedItems) sẽ <b>không bao giờ bị xóa</b>.</div>';
+        info.innerHTML = '<div><b>🛡 Tự động bảo vệ:</b> Đồ đang lắp trên Kinh Mạch, Trang bị đang mặc, Dị Hỏa, Vật phẩm Nhiệm vụ, Món Yêu thích (★) và Đồ đã khóa sẽ <b>không bao giờ bị xóa</b>.</div>';
         body.appendChild(info);
 
         const rowClean = document.createElement('div');
@@ -2172,8 +2249,7 @@
             const tName = TYPE_LABELS[entry.cat] || entry.cat;
             row.innerHTML = `<div><b>${entry.ten}</b> <span class="kbvk-item-meta">· ${tName} · ${gName} · SL: ${entry.qty}</span></div>`;
             const btnDelOne = document.createElement('button');
-            btnDelOne.className = 'kbvk-btn-del';
-            btnDelOne.textContent = '🗑 Xóa';
+            btnDelOne.className = 'kbvk-btn-del'; btnDelOne.textContent = '🗑 Xóa';
             btnDelOne.onclick = () => {
               saveUndoSnapshot(nv, meta, `Dọn ${entry.ten}`);
               delete nv.tuiDo[entry.rawKey];
@@ -2221,7 +2297,6 @@
       body.appendChild(rowSub);
 
       if (UI_STATE.famView === 'owned') {
-        // Bộ lọc tách đầy đủ: Tất cả / Ngự thú / Linh thú / Trùng / Hồn / Thi khôi
         const rowKind = document.createElement('div');
         rowKind.className = 'kbvk-row';
         rowKind.innerHTML = '<div class="kbvk-label">Phân loại:</div>';
@@ -2289,9 +2364,7 @@
               acts.className = 'kbvk-item-actions';
 
               const btnMax = document.createElement('button');
-              btnMax.className = 'kbvk-add-one';
-              btnMax.textContent = '⬆ Max Đồng Bộ';
-              btnMax.title = 'Hóa Thần ĐVM + TC 4 + TM 100 + Mở full skillSlots/traitSlots + Passives bậc 4';
+              btnMax.className = 'kbvk-add-one'; btnMax.textContent = '⬆ Max Đồng Bộ';
               btnMax.onclick = () => {
                 saveUndoSnapshot(nv, meta, `Max linh thú ${ten}`);
                 maxFamiliarFull(fam);
@@ -2300,8 +2373,7 @@
               };
 
               const btnDel = document.createElement('button');
-              btnDel.className = 'kbvk-btn-del';
-              btnDel.textContent = '🗑';
+              btnDel.className = 'kbvk-btn-del'; btnDel.textContent = '🗑';
               btnDel.onclick = () => {
                 saveUndoSnapshot(nv, meta, `Xóa linh thú ${ten}`);
                 nv.familiars.splice(idx, 1);
@@ -2330,7 +2402,6 @@
         footer.append(note, btnMaxAll);
         refreshOwnedFams();
       } else {
-        // TRIỆU HỒI MỚI
         const rowElem = document.createElement('div');
         rowElem.className = 'kbvk-row';
         rowElem.innerHTML = '<div class="kbvk-label">Hệ:</div>';
@@ -2341,9 +2412,8 @@
           c.className = 'kbvk-chip' + (UI_STATE.famElems.has(el.id) ? ' active' : '');
           c.textContent = el.label;
           c.onclick = () => {
-            if (el.id === 'all') {
-              UI_STATE.famElems = new Set(['all']);
-            } else {
+            if (el.id === 'all') UI_STATE.famElems = new Set(['all']);
+            else {
               UI_STATE.famElems.delete('all');
               if (UI_STATE.famElems.has(el.id)) UI_STATE.famElems.delete(el.id);
               else UI_STATE.famElems.add(el.id);
@@ -2402,8 +2472,7 @@
 
         const inpFQty = document.createElement('input');
         inpFQty.type = 'number'; inpFQty.min = '1'; inpFQty.max = '10';
-        inpFQty.className = 'kbvk-input';
-        inpFQty.value = UI_STATE.famQty;
+        inpFQty.className = 'kbvk-input'; inpFQty.value = UI_STATE.famQty;
         inpFQty.onchange = () => { UI_STATE.famQty = Math.max(1, Math.min(10, Number(inpFQty.value) || 1)); };
 
         rowFamFilter.append(selKind, selMinCG, selTargetCG, selApt, inpFQty);
@@ -2439,8 +2508,7 @@
               const rName = REALM_LABELS[entry.cg] || ('CG ' + entry.cg);
               left.innerHTML = `<div><b>${entry.ten}</b> <span class="kbvk-item-meta">· ${entry.kind} · ${rName} · hệ ${entry.elems.join('/')}</span></div>`;
               const btnOne = document.createElement('button');
-              btnOne.className = 'kbvk-add-one';
-              btnOne.textContent = '+ Thêm';
+              btnOne.className = 'kbvk-add-one'; btnOne.textContent = '+ Thêm';
               btnOne.onclick = () => {
                 const qn = Math.max(1, Math.min(10, Number(inpFQty.value) || 1));
                 addSingleFamiliar(nv, entry, qn);
@@ -2469,11 +2537,10 @@
         refreshFamList();
       }
 
-    // ==================== TAB 3: NHÂN VẬT (CHỈ SỐ SÂU + LINH CĂN + TÔNG MÔN + BUILD) ====================
+    // ==================== TAB 3: NHÂN VẬT ====================
     } else if (UI_STATE.tab === 'stats') {
       if (!nv.chiSo) nv.chiSo = {};
 
-      // 1. Cảnh giới & Tuổi thọ (Tách riêng Trẻ hóa & Xóa thọ mất, không cảnh báo chặn)
       const secRealm = document.createElement('div');
       secRealm.className = 'kbvk-sec-title';
       secRealm.textContent = '🌟 Cảnh Giới & Tuổi Thọ';
@@ -2501,8 +2568,7 @@
       });
 
       const btnSetRealm = document.createElement('button');
-      btnSetRealm.className = 'kbvk-add-one';
-      btnSetRealm.textContent = 'Ghi Cảnh Giới';
+      btnSetRealm.className = 'kbvk-add-one'; btnSetRealm.textContent = 'Ghi Cảnh Giới';
       btnSetRealm.onclick = () => {
         saveUndoSnapshot(nv, meta, 'Đổi cảnh giới');
         nv.canhGioi = Number(selCG.value);
@@ -2514,12 +2580,10 @@
 
       const inpAge = document.createElement('input');
       inpAge.type = 'number'; inpAge.min = '12'; inpAge.max = '99999';
-      inpAge.className = 'kbvk-input';
-      inpAge.value = Math.floor(Number(nv.tuoi) || 18);
+      inpAge.className = 'kbvk-input'; inpAge.value = Math.floor(Number(nv.tuoi) || 18);
 
       const btnSetAge = document.createElement('button');
-      btnSetAge.className = 'kbvk-qbtn';
-      btnSetAge.textContent = 'Ghi tuổi';
+      btnSetAge.className = 'kbvk-qbtn'; btnSetAge.textContent = 'Ghi tuổi';
       btnSetAge.onclick = () => {
         saveUndoSnapshot(nv, meta, 'Đổi tuổi');
         nv.tuoi = Math.max(12, Number(inpAge.value) || 18);
@@ -2540,7 +2604,6 @@
       rowRealm.append(selCG, selStage, btnSetRealm, inpAge, btnSetAge, btnClearLost);
       body.appendChild(rowRealm);
 
-      // 2. Tài nguyên, Tu luyện & Sức mạnh (Ghi đè + nút Max an toàn)
       const secRes = document.createElement('div');
       secRes.className = 'kbvk-sec-title';
       secRes.textContent = '⚡ Chỉ Số Sức Mạnh, Tu Luyện & Tài Nguyên (Ghi Đè / Max An Toàn)';
@@ -2582,25 +2645,16 @@
         row.className = 'kbvk-card-row';
 
         const inp = document.createElement('input');
-        inp.type = 'number';
-        inp.step = 'any';
-        inp.className = 'kbvk-input';
-        inp.value = f.get();
+        inp.type = 'number'; inp.step = 'any'; inp.className = 'kbvk-input'; inp.value = f.get();
         if (f.disabled) inp.disabled = true;
 
         const btnMax = document.createElement('button');
-        btnMax.className = 'kbvk-qbtn';
-        btnMax.textContent = f.maxLbl;
+        btnMax.className = 'kbvk-qbtn'; btnMax.textContent = f.maxLbl;
         if (f.disabled) btnMax.disabled = true;
-        btnMax.onclick = () => {
-          inp.value = f.maxVal;
-          f.set(f.maxVal);
-          showToast(`✅ ${f.label} = ${f.maxVal}`);
-        };
+        btnMax.onclick = () => { inp.value = f.maxVal; f.set(f.maxVal); showToast(`✅ ${f.label} = ${f.maxVal}`); };
 
         const btnSet = document.createElement('button');
-        btnSet.className = 'kbvk-add-one';
-        btnSet.textContent = 'Ghi';
+        btnSet.className = 'kbvk-add-one'; btnSet.textContent = 'Ghi';
         if (f.disabled) btnSet.disabled = true;
         btnSet.onclick = () => {
           const val = Number(inp.value);
@@ -2616,7 +2670,6 @@
       });
       body.appendChild(resGrid);
 
-      // 3. Linh Căn, Thể Chất & Tông Môn
       const secRoot = document.createElement('div');
       secRoot.className = 'kbvk-sec-title';
       secRoot.textContent = '🧬 Linh Căn, Thể Chất & Tông Môn';
@@ -2647,12 +2700,11 @@
       });
 
       const btnSetRoot = document.createElement('button');
-      btnSetRoot.className = 'kbvk-add-one';
-      btnSetRoot.textContent = 'Đổi Linh Căn';
+      btnSetRoot.className = 'kbvk-add-one'; btnSetRoot.textContent = 'Đổi Linh Căn';
       btnSetRoot.onclick = () => {
         saveUndoSnapshot(nv, meta, 'Đổi linh căn');
         nv.linhCan = { pham: selRootPham.value, he: [selRootHe.value] };
-        showToast(`🧬 Đã đổi Linh Căn!`);
+        showToast('🧬 Đã đổi Linh Căn!');
         renderModal();
       };
 
@@ -2679,12 +2731,11 @@
       });
 
       const btnSetPhys = document.createElement('button');
-      btnSetPhys.className = 'kbvk-qbtn';
-      btnSetPhys.textContent = 'Đổi Thể Chất';
+      btnSetPhys.className = 'kbvk-qbtn'; btnSetPhys.textContent = 'Đổi Thể Chất';
       btnSetPhys.onclick = () => {
         saveUndoSnapshot(nv, meta, 'Đổi thể chất');
         nv.theChat = selPhys.value;
-        showToast(`🧬 Đã đổi thể chất!`);
+        showToast('🧬 Đã đổi thể chất!');
         renderModal();
       };
 
@@ -2695,8 +2746,7 @@
       rowSect.className = 'kbvk-row';
 
       const btnMaxSect = document.createElement('button');
-      btnMaxSect.className = 'kbvk-qbtn';
-      btnMaxSect.textContent = '👑 Max Tông Môn';
+      btnMaxSect.className = 'kbvk-qbtn'; btnMaxSect.textContent = '👑 Max Tông Môn';
       btnMaxSect.onclick = () => {
         if (!run || !run.tongMon) { showToast('❌ Chưa vào tông môn.'); return; }
         run.tongMon.capBac = Math.max(4, Number(run.tongMon.capBac) || 0);
@@ -2706,8 +2756,7 @@
       };
 
       const btnClearGrudge = document.createElement('button');
-      btnClearGrudge.className = 'kbvk-qbtn';
-      btnClearGrudge.textContent = '🕊 Xóa Thù Oán & Truy Sát';
+      btnClearGrudge.className = 'kbvk-qbtn'; btnClearGrudge.textContent = '🕊 Xóa Thù Oán & Truy Sát';
       btnClearGrudge.onclick = () => {
         if (!run) return;
         run.thuOan = {};
@@ -2718,8 +2767,7 @@
       };
 
       const btnMaxRep = document.createElement('button');
-      btnMaxRep.className = 'kbvk-qbtn';
-      btnMaxRep.textContent = '🏆 Max Danh Vọng';
+      btnMaxRep.className = 'kbvk-qbtn'; btnMaxRep.textContent = '🏆 Max Danh Vọng';
       btnMaxRep.onclick = () => {
         if (!run) return;
         if (!run.danhVong || typeof run.danhVong !== 'object') run.danhVong = {};
@@ -2730,8 +2778,7 @@
       };
 
       const btnMaxIntent = document.createElement('button');
-      btnMaxIntent.className = 'kbvk-qbtn';
-      btnMaxIntent.textContent = '🌀 Max Ý Cảnh Tất Cả Hệ';
+      btnMaxIntent.className = 'kbvk-qbtn'; btnMaxIntent.textContent = '🌀 Max Ý Cảnh Tất Cả Hệ';
       btnMaxIntent.onclick = () => {
         saveUndoSnapshot(nv, meta, 'Max Ý cảnh');
         if (!nv.intentPoints || typeof nv.intentPoints !== 'object') nv.intentPoints = {};
@@ -2744,7 +2791,6 @@
       rowSect.append(btnMaxSect, btnClearGrudge, btnMaxRep, btnMaxIntent);
       body.appendChild(rowSect);
 
-      // 4. Build Nhanh (Tự lấy phẩm cao nhất hiện có, không confirm chặn, không ép ~top)
       const secBuild = document.createElement('div');
       secBuild.className = 'kbvk-sec-title';
       secBuild.textContent = '🚀 Build Nhanh Theo Hệ (Tự lấy phẩm cao nhất, không ép ~top)';
@@ -2813,14 +2859,10 @@
       }
 
       [
-        { id: 'bang', label: '❄️ Băng Tu' },
-        { id: 'hoa', label: '🔥 Hỏa Tu' },
-        { id: 'loi', label: '⚡ Lôi Tu' },
-        { id: 'kim', label: '⚔ Kim Tu' },
-        { id: 'thuy', label: '🌊 Thủy Tu' },
-        { id: 'moc', label: '🌿 Mộc Tu' },
-        { id: 'phong', label: '🌪 Phong Tu' },
-        { id: 'am', label: '🌑 Ám Tu' }
+        { id: 'bang', label: '❄️ Băng Tu' }, { id: 'hoa', label: '🔥 Hỏa Tu' },
+        { id: 'loi', label: '⚡ Lôi Tu' }, { id: 'kim', label: '⚔ Kim Tu' },
+        { id: 'thuy', label: '🌊 Thủy Tu' }, { id: 'moc', label: '🌿 Mộc Tu' },
+        { id: 'phong', label: '🌪 Phong Tu' }, { id: 'am', label: '🌑 Ám Tu' }
       ].forEach((p) => {
         const b = document.createElement('button');
         b.className = 'kbvk-btn-primary';
@@ -2853,7 +2895,6 @@
     } else if (UI_STATE.tab === 'kinh_mach') {
       const kmOpt = loadKmOpt();
 
-      // Công cụ nhanh kinh mạch & nghề
       const secQuick = document.createElement('div');
       secQuick.className = 'kbvk-sec-title';
       secQuick.textContent = '✨ Công Cụ Nhanh Kinh Mạch, Nghề & Dị Hỏa';
@@ -2863,8 +2904,7 @@
       rowQ1.className = 'kbvk-row';
 
       const btnOpenKM = document.createElement('button');
-      btnOpenKM.className = 'kbvk-add-one';
-      btnOpenKM.textContent = '✨ Đả thông 100% ô';
+      btnOpenKM.className = 'kbvk-add-one'; btnOpenKM.textContent = '✨ Đả thông 100% ô';
       btnOpenKM.onclick = () => {
         if (!nv.kinhMach || !Array.isArray(nv.kinhMach.trangThai)) return;
         saveUndoSnapshot(nv, meta, 'Đả thông kinh mạch');
@@ -2876,8 +2916,7 @@
       };
 
       const btnMasterAll = document.createElement('button');
-      btnMasterAll.className = 'kbvk-add-one';
-      btnMasterAll.textContent = '📖 Lĩnh ngộ 100% đồ đang lắp';
+      btnMasterAll.className = 'kbvk-add-one'; btnMasterAll.textContent = '📖 Lĩnh ngộ 100% đồ đang lắp';
       btnMasterAll.onclick = () => {
         if (!nv.kinhMach) return;
         if (!Array.isArray(nv.kinhMach.daLinhNgo)) nv.kinhMach.daLinhNgo = [];
@@ -2904,8 +2943,7 @@
       selKMElem.onchange = () => { UI_STATE.kmTargetElem = selKMElem.value; };
 
       const btnPaintKM = document.createElement('button');
-      btnPaintKM.className = 'kbvk-qbtn';
-      btnPaintKM.textContent = '🎨 Phủ màu kinh mạch';
+      btnPaintKM.className = 'kbvk-qbtn'; btnPaintKM.textContent = '🎨 Phủ màu kinh mạch';
       btnPaintKM.onclick = () => {
         if (!nv.kinhMach || !Array.isArray(nv.kinhMach.mau)) return;
         saveUndoSnapshot(nv, meta, 'Phủ màu kinh mạch');
@@ -2920,8 +2958,7 @@
       rowQ2.className = 'kbvk-row';
 
       const btnMaxCraft = document.createElement('button');
-      btnMaxCraft.className = 'kbvk-qbtn';
-      btnMaxCraft.textContent = '🔨 Max 4 Nghề';
+      btnMaxCraft.className = 'kbvk-qbtn'; btnMaxCraft.textContent = '🔨 Max 4 Nghề';
       btnMaxCraft.onclick = () => {
         if (!nv.nghe) nv.nghe = {};
         ['luyen_bao', 'tran_phap', 'luyen_dan', 'che_phu'].forEach((k) => {
@@ -2932,8 +2969,7 @@
       };
 
       const btnAllRecipes = document.createElement('button');
-      btnAllRecipes.className = 'kbvk-qbtn';
-      btnAllRecipes.textContent = '📜 Học hết Bí phương';
+      btnAllRecipes.className = 'kbvk-qbtn'; btnAllRecipes.textContent = '📜 Học hết Bí phương';
       btnAllRecipes.onclick = () => {
         const dpMap = ctx && ctx.content && ctx.content.donPhuong;
         if (!dpMap) return;
@@ -2947,8 +2983,7 @@
       };
 
       const btnMaxFire = document.createElement('button');
-      btnMaxFire.className = 'kbvk-qbtn';
-      btnMaxFire.textContent = '🔥 Max Dị Hỏa';
+      btnMaxFire.className = 'kbvk-qbtn'; btnMaxFire.textContent = '🔥 Max Dị Hỏa';
       btnMaxFire.onclick = () => {
         if (nv.fire && nv.fire.id) { nv.fire.refined = true; nv.fire.tier = Math.max(9, Number(nv.fire.tier) || 0); }
         nv.fireToxin = 0;
@@ -2956,8 +2991,7 @@
       };
 
       const btnPerfect = document.createElement('button');
-      btnPerfect.className = 'kbvk-qbtn';
-      btnPerfect.textContent = '💎 Phẩm Chất Hoàn Mỹ';
+      btnPerfect.className = 'kbvk-qbtn'; btnPerfect.textContent = '💎 Phẩm Chất Hoàn Mỹ';
       btnPerfect.onclick = () => {
         if (!nv.phamChat) nv.phamChat = {};
         const maxCG = Math.max(2, Number(nv.canhGioi) || 2);
@@ -2969,16 +3003,14 @@
       rowQ2.append(btnMaxCraft, btnAllRecipes, btnMaxFire, btnPerfect);
       body.appendChild(rowQ2);
 
-      // BỘ LỌC TỰ XẾP KINH MẠCH (GIỐNG GIAO DIỆN MẪU)
       const secOpt = document.createElement('div');
       secOpt.className = 'kbvk-sec-title';
-      secOpt.textContent = '🧠 Tự Xếp Kinh Mạch Tối Ưu (Tự xoay 0–3 · So sánh Trước/Sau)';
+      secOpt.textContent = '🧠 Tự Xếp Kinh Mạch Tối Ưu (So Sánh Chỉ Số Thực Chiến)';
       body.appendChild(secOpt);
 
       const kmGrid = document.createElement('div');
       kmGrid.className = 'kbvk-km-grid';
 
-      // Tile 1: Đường tu
       const tPath = document.createElement('div');
       tPath.className = 'kbvk-km-tile';
       tPath.innerHTML = '<div><div class="kbvk-item-meta">🎯 Đường tu</div></div>';
@@ -2993,31 +3025,26 @@
       selPath.onchange = () => { kmOpt.pathElem = selPath.value; saveKmOpt(kmOpt); KM_PREVIEW = null; renderModal(); };
       tPath.appendChild(selPath);
 
-      // Tile 2: Món tà
       const tEvil = document.createElement('div');
       tEvil.className = 'kbvk-km-tile';
       tEvil.innerHTML = `<div><div class="kbvk-item-meta">💀 Món tà (Tắt = Chính đạo)</div><b>${kmOpt.allowEvil ? 'Bật' : 'Tắt'}</b></div><span>${kmOpt.allowEvil ? '🟢' : '⚪'}</span>`;
       tEvil.onclick = () => { kmOpt.allowEvil = !kmOpt.allowEvil; saveKmOpt(kmOpt); KM_PREVIEW = null; renderModal(); };
 
-      // Tile 3: Món nghịch
       const tClash = document.createElement('div');
       tClash.className = 'kbvk-km-tile';
       tClash.innerHTML = `<div><div class="kbvk-item-meta">⚠️ Món nghịch (Tương khắc)</div><b>${kmOpt.allowClash ? 'Bật' : 'Tắt'}</b></div><span>${kmOpt.allowClash ? '🟢' : '⚪'}</span>`;
       tClash.onclick = () => { kmOpt.allowClash = !kmOpt.allowClash; saveKmOpt(kmOpt); KM_PREVIEW = null; renderModal(); };
 
-      // Tile 4: Đồ kho
       const tBag = document.createElement('div');
       tBag.className = 'kbvk-km-tile';
       tBag.innerHTML = `<div><div class="kbvk-item-meta">🎒 Đồ kho (Lấy thêm từ túi)</div><b>${kmOpt.useBag ? 'Bật' : 'Tắt'}</b></div><span>${kmOpt.useBag ? '🟢' : '⚪'}</span>`;
       tBag.onclick = () => { kmOpt.useBag = !kmOpt.useBag; saveKmOpt(kmOpt); KM_PREVIEW = null; renderModal(); };
 
-      // Tile 5: Luôn giữ
       const tKeep = document.createElement('div');
       tKeep.className = 'kbvk-km-tile';
       tKeep.innerHTML = `<div><div class="kbvk-item-meta">📍 Luôn giữ</div><b>${kmOpt.keep.length ? kmOpt.keep.length + ' món' : 'Chưa có'}</b></div><span>›</span>`;
       tKeep.onclick = () => { UI_STATE.kmPickerMode = UI_STATE.kmPickerMode === 'keep' ? null : 'keep'; renderModal(); };
 
-      // Tile 6: Luôn bỏ
       const tBan = document.createElement('div');
       tBan.className = 'kbvk-km-tile';
       tBan.innerHTML = `<div><div class="kbvk-item-meta">🚫 Luôn bỏ</div><b>${kmOpt.ban.length ? kmOpt.ban.length + ' món' : 'Chưa có'}</b></div><span>›</span>`;
@@ -3026,7 +3053,6 @@
       kmGrid.append(tPath, tEvil, tClash, tBag, tKeep, tBan);
       body.appendChild(kmGrid);
 
-      // Picker cho Luôn giữ / Luôn bỏ
       if (UI_STATE.kmPickerMode) {
         const mode = UI_STATE.kmPickerMode;
         const arr = mode === 'keep' ? kmOpt.keep : kmOpt.ban;
@@ -3039,15 +3065,13 @@
         inpP.placeholder = `Tìm món để ${mode === 'keep' ? 'LUÔN GIỮ' : 'LUÔN BỎ'}...`;
         inpP.value = UI_STATE.kmPickerSearch;
         const btnDone = document.createElement('button');
-        btnDone.className = 'kbvk-qbtn';
-        btnDone.textContent = 'Đóng chọn';
+        btnDone.className = 'kbvk-qbtn'; btnDone.textContent = 'Đóng chọn';
         btnDone.onclick = () => { UI_STATE.kmPickerMode = null; renderModal(); };
         rowP.append(inpP, btnDone);
         box.appendChild(rowP);
 
         const pList = document.createElement('div');
-        pList.className = 'kbvk-list';
-        pList.style.maxHeight = '140px';
+        pList.className = 'kbvk-list'; pList.style.maxHeight = '140px';
         const itemsMap = ctx && ctx.content && ctx.content.items;
         const poolIds = new Set();
         (nv.kinhMach && nv.kinhMach.manh || []).forEach((m) => m && poolIds.add(String(m.item).split('~')[0]));
@@ -3072,9 +3096,7 @@
               const i = arr.indexOf(e.id);
               if (i >= 0) arr.splice(i, 1);
               else arr.push(e.id);
-              saveKmOpt(kmOpt);
-              KM_PREVIEW = null;
-              refreshPicker();
+              saveKmOpt(kmOpt); KM_PREVIEW = null; refreshPicker();
             };
             r.appendChild(b);
             pList.appendChild(r);
@@ -3086,24 +3108,19 @@
         body.appendChild(box);
       }
 
-      // Nút tính toán xếp tối ưu
       const rowRunOpt = document.createElement('div');
       rowRunOpt.className = 'kbvk-row';
       const btnCalc = document.createElement('button');
-      btnCalc.className = 'kbvk-btn-primary';
-      btnCalc.style.flex = '1';
-      btnCalc.textContent = '⚔ Tính toán xếp Kinh Mạch tối ưu (Xem so sánh)';
-      btnCalc.onclick = () => {
-        KM_PREVIEW = runMeridianOptimizer(nv, ctx, kmOpt);
-        renderModal();
-      };
+      btnCalc.className = 'kbvk-btn-primary'; btnCalc.style.flex = '1';
+      btnCalc.textContent = '⚔ Xếp bộ Chiến đấu (Xem so sánh chỉ số)';
+      btnCalc.onclick = () => { KM_PREVIEW = runMeridianOptimizer(nv, ctx, kmOpt); renderModal(); };
       rowRunOpt.appendChild(btnCalc);
 
       if (KM_HISTORY.length > 0) {
         const last = KM_HISTORY[0];
         const btnKmUndo = document.createElement('button');
         btnKmUndo.className = 'kbvk-btn-undo';
-        btnKmUndo.textContent = `↩ Hoàn tác Kinh Mạch (${KM_HISTORY.length}/3 · ${last.time})`;
+        btnKmUndo.textContent = `↩ Hoàn tác (${KM_HISTORY.length}/3 · ${last.time})`;
         btnKmUndo.onclick = () => {
           const snap = KM_HISTORY.shift();
           if (snap && nv.kinhMach) {
@@ -3117,7 +3134,7 @@
       }
       body.appendChild(rowRunOpt);
 
-      // Bảng so sánh Trước / Sau
+      // BẢNG SO SÁNH CHỈ SỐ THỰC CHIẾN CỦA BỘ (v3.4.1)
       if (KM_PREVIEW) {
         if (KM_PREVIEW.error) {
           const errB = document.createElement('div');
@@ -3126,22 +3143,43 @@
           body.appendChild(errB);
         } else {
           const { before, after, addedNames, removedNames } = KM_PREVIEW;
-          const fmtDiff = (d, invert) => {
-            if (d === 0) return '0';
-            const good = invert ? d < 0 : d > 0;
-            return `<span class="${good ? 'kbvk-diff-pos' : 'kbvk-diff-neg'}">${d > 0 ? '+' + d : d}</span>`;
+
+          const pills = document.createElement('div');
+          pills.className = 'kbvk-km-pills';
+          pills.innerHTML = `
+            <div class="kbvk-km-pill"><span>Ô phủ kín</span><b>${before.totalCells} → ${after.totalCells}</b></div>
+            <div class="kbvk-km-pill"><span>Số món</span><b>${before.pieceCount} → ${after.pieceCount}</b></div>
+            <div class="kbvk-km-pill"><span>Tương sinh</span><b>${before.synergyCount} → ${after.synergyCount}</b></div>
+            <div class="kbvk-km-pill"><span>Nghịch</span><b>${before.clashCount} → ${after.clashCount}</b></div>`;
+          body.appendChild(pills);
+
+          const statRows = [
+            { key: 'linhLuc', label: 'Linh lực', pct: false, dec: true },
+            { key: 'tocDo', label: 'Tốc độ', pct: false, dec: true },
+            { key: 'khiHuyet', label: 'Khí huyết', pct: true, dec: true },
+            { key: 'hoThe', label: 'Hộ thể', pct: true, dec: true },
+            { key: 'dotPha', label: 'Đột phá', pct: true, dec: false },
+            { key: 'khangTamMa', label: 'Kháng tâm ma', pct: true, dec: true },
+            { key: 'uyLuc', label: 'Uy lực chiêu', pct: false, dec: true }
+          ];
+
+          const fmtStatVal = (v, pct, dec) => fmtNumVi(v, dec) + (pct ? '%' : '');
+          const fmtStatDiff = (d, pct, dec) => {
+            if (Math.abs(d) < 0.05) return '0';
+            const cls = d > 0 ? 'kbvk-diff-pos' : 'kbvk-diff-neg';
+            return `<span class="${cls}">${d > 0 ? '+' : ''}${fmtNumVi(d, dec)}${pct ? '%' : ''}</span>`;
           };
+
           const tbl = document.createElement('table');
           tbl.className = 'kbvk-tbl';
           tbl.innerHTML = `
-            <thead><tr><th>Chỉ số Kinh Mạch</th><th>Trước</th><th>Sau khi xếp</th><th>Chênh lệch</th></tr></thead>
+            <thead><tr><th>Chỉ số của bộ này</th><th>Trước</th><th>Sau khi xếp</th><th>Chênh lệch</th></tr></thead>
             <tbody>
-              <tr><td>Ô phủ kín</td><td>${before.totalCells}</td><td><b>${after.totalCells}</b></td><td>${fmtDiff(after.totalCells - before.totalCells)}</td></tr>
-              <tr><td>Số món lắp</td><td>${before.pieceCount}</td><td><b>${after.pieceCount}</b></td><td>${fmtDiff(after.pieceCount - before.pieceCount)}</td></tr>
-              <tr><td>Đúng màu hệ</td><td>${before.colorMatches}</td><td><b>${after.colorMatches}</b></td><td>${fmtDiff(after.colorMatches - before.colorMatches)}</td></tr>
-              <tr><td>Tương sinh</td><td>${before.synergyCount}</td><td><b>${after.synergyCount}</b></td><td>${fmtDiff(after.synergyCount - before.synergyCount)}</td></tr>
-              <tr><td>Nghịch (Tương khắc)</td><td>${before.clashCount}</td><td><b>${after.clashCount}</b></td><td>${fmtDiff(after.clashCount - before.clashCount, true)}</td></tr>
-              <tr><td>Điểm tối ưu</td><td>${before.totalScore}</td><td><b>${after.totalScore}</b></td><td>${fmtDiff(after.totalScore - before.totalScore)}</td></tr>
+              ${statRows.map((r) => {
+                const bv = before.stats[r.key] || 0;
+                const av = after.stats[r.key] || 0;
+                return `<tr><td>${r.label}</td><td>${fmtStatVal(bv, r.pct, r.dec)}</td><td><b>${fmtStatVal(av, r.pct, r.dec)}</b></td><td>${fmtStatDiff(av - bv, r.pct, r.dec)}</td></tr>`;
+              }).join('')}
             </tbody>`;
           body.appendChild(tbl);
 
@@ -3205,8 +3243,7 @@
         body.appendChild(rowS);
 
         const listBox = document.createElement('div');
-        listBox.className = 'kbvk-list';
-        listBox.style.maxHeight = '320px';
+        listBox.className = 'kbvk-list'; listBox.style.maxHeight = '320px';
         const note = document.createElement('div');
         note.className = 'kbvk-note';
 
@@ -3221,22 +3258,17 @@
               row.className = 'kbvk-item';
               const remTxt = ev.remainYears !== null ? ` · ⏳ Còn ~${ev.remainYears.toFixed(1)} năm` : '';
               const left = document.createElement('div');
-              left.innerHTML = `<div><b>${ev.title}</b> <span class="kbvk-item-meta">· 📍 ${ev.place} (${ev.slot})${remTxt}</span></div>`
+              left.innerHTML = `<div><b>${ev.title}</b> <span class="kbvk-item-meta">· 📍 ${ev.place}${remTxt}</span></div>`
                 + `<div class="kbvk-item-desc">🎁 Thưởng/Hàng: ${ev.reward}</div>`;
-              const btnPin = document.createElement('button');
-              btnPin.className = 'kbvk-add-one';
-              btnPin.textContent = (PINNED_TARGET && PINNED_TARGET.slot === ev.slot) ? '📍 Đã ghim' : '📍 Ghim đường';
-              btnPin.onclick = () => {
-                PINNED_TARGET = { slot: ev.slot, place: ev.place, title: ev.title };
-                updatePinHud();
-                showToast(`📍 Đã ghim mục tiêu: ${ev.place} (${ev.slot})`);
-                refreshEvents();
-              };
-              row.append(left, btnPin);
+              const btnGo = document.createElement('button');
+              btnGo.className = 'kbvk-add-one';
+              btnGo.textContent = '📍 Đi tới';
+              btnGo.onclick = () => focusSlotOnGameMap(ev.slot, ev.place);
+              row.append(left, btnGo);
               listBox.appendChild(row);
             });
           }
-          note.textContent = `Vị trí hiện tại: ${getPlaceName(ctx, run && run.viTri)} (${(run && run.viTri) || '?'}) · Tìm thấy ${allEvs.length} điểm nóng.`;
+          note.textContent = `Vị trí hiện tại: ${resolvePlaceName(run, ctx, run && run.viTri)} · Tìm thấy ${allEvs.length} điểm nóng.`;
         }
         inpR.oninput = () => { UI_STATE.radarSearch = inpR.value; refreshEvents(); };
         body.appendChild(listBox);
@@ -3248,14 +3280,13 @@
         rowS.innerHTML = '<div class="kbvk-label">Tìm tông:</div>';
         const inpR = document.createElement('input');
         inpR.type = 'text'; inpR.className = 'kbvk-input'; inpR.style.flex = '1';
-        inpR.placeholder = 'Tìm theo tên địa điểm, slot hoặc chưởng môn...';
+        inpR.placeholder = 'Tìm theo tên tông môn, địa điểm hoặc chưởng môn...';
         inpR.value = UI_STATE.radarSearch;
         rowS.appendChild(inpR);
         body.appendChild(rowS);
 
         const listBox = document.createElement('div');
-        listBox.className = 'kbvk-list';
-        listBox.style.maxHeight = '320px';
+        listBox.className = 'kbvk-list'; listBox.style.maxHeight = '320px';
         const note = document.createElement('div');
         note.className = 'kbvk-note';
 
@@ -3270,28 +3301,22 @@
               row.className = 'kbvk-item';
               const mine = s.isMine ? ' <b style="color:#4ade80">[Tông mình]</b>' : '';
               const left = document.createElement('div');
-              left.innerHTML = `<div><b>${s.place}</b>${mine} <span class="kbvk-item-meta">· ${s.slot} · Thực lực: ${s.power} · Đứng đầu: ${s.head}</span></div>`;
-              const btnPin = document.createElement('button');
-              btnPin.className = 'kbvk-add-one';
-              btnPin.textContent = (PINNED_TARGET && PINNED_TARGET.slot === s.slot) ? '📍 Đã ghim' : '📍 Ghim đường';
-              btnPin.onclick = () => {
-                PINNED_TARGET = { slot: s.slot, place: s.place, title: `Tông môn (${s.head})` };
-                updatePinHud();
-                showToast(`📍 Đã ghim tông môn tại ${s.place} (${s.slot})`);
-                refreshSects();
-              };
-              row.append(left, btnPin);
+              left.innerHTML = `<div><b>${s.place}</b>${mine} <span class="kbvk-item-meta">· Thực lực: ${s.power} · Đứng đầu: ${s.head}</span></div>`;
+              const btnGo = document.createElement('button');
+              btnGo.className = 'kbvk-add-one';
+              btnGo.textContent = '📍 Đi tới';
+              btnGo.onclick = () => focusSlotOnGameMap(s.slot, s.place);
+              row.append(left, btnGo);
               listBox.appendChild(row);
             });
           }
-          note.textContent = `Tổng ${allS.length} tông môn / thế lực trên bản đồ · Bấm Ghim để hiển thị chỉ đường nổi.`;
+          note.textContent = `Tổng ${allS.length} tông môn / thế lực · Bấm "Đi tới" để định vị ngay trên bản đồ game.`;
         }
         inpR.oninput = () => { UI_STATE.radarSearch = inpR.value; refreshSects(); };
         body.appendChild(listBox);
         footer.append(note);
         refreshSects();
       } else {
-        // NPC
         const npcMap = (run && run.npc && typeof run.npc === 'object') ? run.npc : {};
         const rowSearch = document.createElement('div');
         rowSearch.className = 'kbvk-row';
@@ -3304,8 +3329,7 @@
         body.appendChild(rowSearch);
 
         const listBox = document.createElement('div');
-        listBox.className = 'kbvk-list';
-        listBox.style.maxHeight = '300px';
+        listBox.className = 'kbvk-list'; listBox.style.maxHeight = '300px';
         const countNote = document.createElement('div');
         countNote.className = 'kbvk-note';
         const btnMaxAllNpc = document.createElement('button');
@@ -3341,8 +3365,7 @@
               acts.className = 'kbvk-item-actions';
 
               const btnAdd20 = document.createElement('button');
-              btnAdd20.className = 'kbvk-qbtn';
-              btnAdd20.textContent = '+20';
+              btnAdd20.className = 'kbvk-qbtn'; btnAdd20.textContent = '+20';
               btnAdd20.onclick = () => {
                 entry.n.haoCam = Math.min(100, (Number(entry.n.haoCam) || 0) + 20);
                 showToast(`💖 Hảo cảm ${entry.ten}: ${entry.n.haoCam}`);
@@ -3350,8 +3373,7 @@
               };
 
               const btnMax = document.createElement('button');
-              btnMax.className = 'kbvk-add-one';
-              btnMax.textContent = '💖 Max 100';
+              btnMax.className = 'kbvk-add-one'; btnMax.textContent = '💖 Max 100';
               btnMax.onclick = () => {
                 entry.n.haoCam = 100;
                 showToast(`💖 Đã kéo hảo cảm ${entry.ten} lên 100!`);
@@ -3412,13 +3434,11 @@
       rowApiBtns.className = 'kbvk-row';
 
       const btnRescan = document.createElement('button');
-      btnRescan.className = 'kbvk-qbtn';
-      btnRescan.textContent = '🔍 Quét lại API';
+      btnRescan.className = 'kbvk-qbtn'; btnRescan.textContent = '🔍 Quét lại API';
       btnRescan.onclick = () => { checkGameApi(TT_REF); showToast('🔍 Đã quét lại API.'); renderModal(); };
 
       const btnCopyDiag = document.createElement('button');
-      btnCopyDiag.className = 'kbvk-add-one';
-      btnCopyDiag.textContent = '📋 Copy báo lỗi API';
+      btnCopyDiag.className = 'kbvk-add-one'; btnCopyDiag.textContent = '📋 Copy báo lỗi API';
       btnCopyDiag.onclick = async () => {
         const txt = buildDiagnosticText();
         try { await navigator.clipboard.writeText(txt); showToast('📋 Đã chép báo lỗi API!'); }
@@ -3440,8 +3460,7 @@
       inpUrl.type = 'text'; inpUrl.className = 'kbvk-input'; inpUrl.style.flex = '1';
       inpUrl.value = cfg.updateUrl;
       const btnSaveUrl = document.createElement('button');
-      btnSaveUrl.className = 'kbvk-qbtn';
-      btnSaveUrl.textContent = 'Lưu link';
+      btnSaveUrl.className = 'kbvk-qbtn'; btnSaveUrl.textContent = 'Lưu link';
       btnSaveUrl.onclick = () => { cfg.updateUrl = inpUrl.value.trim(); saveSysCfg(cfg); showToast('✅ Đã lưu link cập nhật!'); };
       rowUrl.append(inpUrl, btnSaveUrl);
       body.appendChild(rowUrl);
@@ -3492,13 +3511,10 @@
       btnGroup.style.cssText = 'display:flex;gap:8px;';
 
       const btnCheckUpd = document.createElement('button');
-      btnCheckUpd.className = 'kbvk-qbtn';
-      btnCheckUpd.textContent = '🔄 Kiểm tra bản mới';
+      btnCheckUpd.className = 'kbvk-qbtn'; btnCheckUpd.textContent = '🔄 Kiểm tra bản mới';
       btnCheckUpd.onclick = async () => {
-        cfg.updateUrl = inpUrl.value.trim();
-        saveSysCfg(cfg);
-        await checkModUpdate(false);
-        renderModal();
+        cfg.updateUrl = inpUrl.value.trim(); saveSysCfg(cfg);
+        await checkModUpdate(false); renderModal();
       };
       btnGroup.appendChild(btnCheckUpd);
 
@@ -3521,38 +3537,27 @@
 
   function mountButton(tt) {
     TT_REF = tt;
+    injectStyles();
     const oldBtn = document.getElementById('btn-bang-tu-tien-pham');
     if (oldBtn) oldBtn.remove();
+    const oldHud = document.getElementById('kbvk-pin-hud');
+    if (oldHud) oldHud.remove();
     if (document.getElementById('btn-kho-bao-van-kiep')) return;
 
     const btn = document.createElement('button');
     btn.id = 'btn-kho-bao-van-kiep';
-    btn.textContent = '🎁 Kho Bảo Vạn Kiếp';
-    Object.assign(btn.style, {
-      position: 'fixed',
-      bottom: '16px',
-      left: '16px',
-      zIndex: '99999',
-      padding: '8px 14px',
-      borderRadius: '10px',
-      border: '1px solid #7dd3fc',
-      background: 'linear-gradient(135deg, #0c4a6e, #0369a1)',
-      color: '#e0f2fe',
-      fontWeight: 'bold',
-      fontSize: '13px',
-      cursor: 'pointer',
-      boxShadow: '0 4px 12px rgba(0,0,0,0.4)'
-    });
+    btn.innerHTML = '<span class="kbvk-fab-ico">✦</span><span>Kho Bảo</span>';
+
     try {
       const savedPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
       if (savedPos && typeof savedPos.left === 'number' && typeof savedPos.top === 'number') {
         btn.style.bottom = 'auto';
-        btn.style.left = Math.max(8, Math.min(window.innerWidth - 140, savedPos.left)) + 'px';
-        btn.style.top = Math.max(8, Math.min(window.innerHeight - 44, savedPos.top)) + 'px';
+        btn.style.left = Math.max(8, Math.min(window.innerWidth - 110, savedPos.left)) + 'px';
+        btn.style.top = Math.max(8, Math.min(window.innerHeight - 40, savedPos.top)) + 'px';
       }
     } catch (_) {}
 
-    btn.title = `Bấm để mở (${getHotkeyLabel(loadSysCfg().hotkey)}) · Giữ và kéo để đổi vị trí nút`;
+    btn.title = `Kho Bảo Vạn Kiếp v${MOD_VER} (${getHotkeyLabel(loadSysCfg().hotkey)}) · Kéo để di chuyển`;
     let dragStart = null;
     let dragged = false;
     btn.addEventListener('pointerdown', (e) => {
@@ -3619,7 +3624,7 @@
           mountButton(tt);
           const rep = checkGameApi(tt);
           if (rep.status === 'error') {
-            showToast('🔴 Kho Bảo Vạn Kiếp: Phát hiện game đổi cấu trúc API! Bấm nút đỏ góc trái để xem.');
+            showToast('🔴 Kho Bảo Vạn Kiếp: Phát hiện game đổi cấu trúc API! Bấm nút góc trái để xem.');
           }
           const cfg = loadSysCfg();
           if (cfg.autoCheck && cfg.updateUrl) {

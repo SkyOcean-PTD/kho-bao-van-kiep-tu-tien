@@ -1,12 +1,13 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.4.0
+version: 3.4.1
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.0 (Bản Hoàn Thiện Đầy Đủ):
-  - Gom gọn còn 6 tab chính: Kho Đồ (Tất cả / Lọc hệ chặt / Dọn túi nhanh), Linh Thú (tách 5 nhóm + Max đồng bộ), Nhân Vật (chỉ số sâu + Max an toàn + Linh căn/Thể chất + Tông môn + Build nhanh), Kinh Mạch (Tự xếp tối ưu + Bảng so sánh Trước/Sau + Hoàn tác 3 bước), Radar & NPC (Quét sự kiện, đấu giá, tông môn, ghim chỉ đường + Hảo cảm NPC), Hệ Thống.
-  - Chuẩn hóa 100% hàm tìm kiếm không dấu, hỗ trợ đa từ khóa ở mọi tab.
-  - Giữ nguyên localStorage cũ và không xung đột với modData của các mod khác.
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.1:
+  - Khắc phục hiển thị tên Tông Môn & địa điểm trên toàn bộ danh sách Radar.
+  - Bỏ thanh ghim nổi góc màn hình, đổi sang nút "Đi tới" định vị trực tiếp lên bản đồ game (căn giữa & hiệu ứng vòng tròn ping).
+  - Nâng cấp bảng so sánh Tự Xếp Kinh Mạch theo 7 chỉ số thực chiến: Linh lực, Tốc độ, Khí huyết %, Hộ thể %, Đột phá %, Kháng tâm ma %, Uy lực chiêu.
+  - Thiết kế lại nút mở mod dạng viên thuốc kính mờ (✦ Kho Bảo) gọn gàng, tinh tế hơn.
 script: main.js
