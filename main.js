@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.3.0';
+  const MOD_VER = '3.3.1';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -200,15 +200,39 @@
       return {
         updateUrl: typeof parsed.updateUrl === 'string' ? parsed.updateUrl : DEFAULT_UPDATE_URL,
         autoCheck: parsed.autoCheck !== false,
-        lastCheck: Number(parsed.lastCheck) || 0
+        lastCheck: Number(parsed.lastCheck) || 0,
+        hotkey: typeof parsed.hotkey === 'string' ? parsed.hotkey : 'F8'
       };
     } catch (e) {
-      return { updateUrl: DEFAULT_UPDATE_URL, autoCheck: true, lastCheck: 0 };
+      return { updateUrl: DEFAULT_UPDATE_URL, autoCheck: true, lastCheck: 0, hotkey: 'F8' };
     }
   }
 
   function saveSysCfg(cfg) {
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  const HOTKEY_OPTIONS = [
+    { id: 'F8', label: 'F8 (Mặc định)' },
+    { id: 'F9', label: 'F9' },
+    { id: 'Alt+K', label: 'Alt + K' },
+    { id: 'Backquote', label: 'Phím ~ / `' },
+    { id: 'none', label: 'Tắt phím tắt' }
+  ];
+
+  function getHotkeyLabel(hk) {
+    const found = HOTKEY_OPTIONS.find((o) => o.id === hk);
+    return found ? found.label.replace(' (Mặc định)', '') : (hk || 'F8');
+  }
+
+  function matchHotkey(e, hk) {
+    if (!hk || hk === 'none') return false;
+    if (hk === 'Alt+K') {
+      return e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'k' || e.key === 'K');
+    }
+    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+    if (hk === 'Backquote') return e.code === 'Backquote' || e.key === '`' || e.key === '~';
+    return e.key === hk;
   }
 
   function logSysError(where, err) {
@@ -947,7 +971,7 @@
     const closeBtn = document.createElement('button');
     closeBtn.className = 'kbvk-close';
     closeBtn.textContent = '✕';
-    closeBtn.title = 'Đóng (Esc hoặc K)';
+    closeBtn.title = 'Đóng (Esc hoặc ' + getHotkeyLabel(loadSysCfg().hotkey) + ')';
     closeBtn.onclick = closeModal;
     hdrRight.appendChild(closeBtn);
     header.appendChild(hdrRight);
@@ -2065,7 +2089,7 @@
 
       const note = document.createElement('div');
       note.className = 'kbvk-note';
-      note.textContent = 'Mẹo: Bấm phím K bất cứ lúc nào để mở/đóng nhanh Kho Bảo Vạn Kiếp · Nhớ Lưu tiến trình sau khi chỉnh.';
+      note.textContent = `Mẹo: Bấm ${getHotkeyLabel(loadSysCfg().hotkey)} để mở/đóng nhanh (đổi phím ở tab ⚙ Hệ Thống) · Nhớ Lưu tiến trình.`;
       footer.append(note);
     } else {
       // TAB SYSTEM: AUTO-UPDATE & API DIAGNOSTICS
@@ -2165,6 +2189,27 @@
       rowAuto.append(chkAuto, lblAuto);
       body.appendChild(rowAuto);
 
+      const rowHotkey = document.createElement('div');
+      rowHotkey.className = 'kbvk-row';
+      rowHotkey.innerHTML = '<div class="kbvk-label">Phím tắt:</div>';
+      const selHk = document.createElement('select');
+      selHk.className = 'kbvk-select';
+      HOTKEY_OPTIONS.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.id; o.textContent = opt.label;
+        if (opt.id === cfg.hotkey) o.selected = true;
+        selHk.appendChild(o);
+      });
+      selHk.onchange = () => {
+        cfg.hotkey = selHk.value;
+        saveSysCfg(cfg);
+        const fab = document.getElementById('btn-kho-bao-van-kiep');
+        if (fab) fab.title = `Bấm để mở (${getHotkeyLabel(cfg.hotkey)}) · Giữ và kéo để đổi vị trí nút`;
+        showToast(`⌨ Đã đổi phím tắt mở mod sang: ${getHotkeyLabel(cfg.hotkey)}`);
+      };
+      rowHotkey.appendChild(selHk);
+      body.appendChild(rowHotkey);
+
       const updStatus = document.createElement('div');
       updStatus.className = 'kbvk-banner ' + (UPDATE_INFO.status === 'available' || UPDATE_INFO.status === 'installed' ? 'ok' : (UPDATE_INFO.status === 'error' ? 'err' : 'warn'));
       updStatus.innerHTML = `<div><b>Trạng thái cập nhật:</b> ${UPDATE_INFO.msg}${UPDATE_INFO.remote && UPDATE_INFO.remote.changelog ? '<br>📝 ' + UPDATE_INFO.remote.changelog : ''}</div>`;
@@ -2239,7 +2284,7 @@
       }
     } catch (_) {}
 
-    btn.title = 'Bấm để mở (phím K) · Giữ và kéo để đổi vị trí nút';
+    btn.title = `Bấm để mở (${getHotkeyLabel(loadSysCfg().hotkey)}) · Giữ và kéo để đổi vị trí nút`;
     let dragStart = null;
     let dragged = false;
     btn.addEventListener('pointerdown', (e) => {
@@ -2282,10 +2327,11 @@
           const ov = document.getElementById('kbvk-overlay');
           if (ov) { closeModal(); return; }
         }
-        if (e.ctrlKey || e.altKey || e.metaKey) return;
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
-        if (e.key === 'k' || e.key === 'K') {
+        const hk = loadSysCfg().hotkey;
+        if (matchHotkey(e, hk)) {
+          e.preventDefault();
           const ov = document.getElementById('kbvk-overlay');
           if (ov) closeModal();
           else renderModal();

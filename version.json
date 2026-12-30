@@ -1,7 +1,7 @@
 {
-  "version": "3.3.0",
+  "version": "3.3.1",
   "gameVersion": "0.3.6d",
   "jsUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "Bản v3.3.0: Thêm Hoàn tác (Undo), lọc & xóa đồ đang có, ghim Yêu thích (★), xem mô tả món đồ, quản lý & Max linh thú đang nuôi, kéo thả nút nổi và phím Esc."
+  "changelog": "Bản v3.3.1: Sửa trùng phím K mở nhân vật — đổi phím tắt mặc định sang F8 và thêm tùy chọn đổi phím tắt (F8, F9, Alt+K, ~ hoặc Tắt) trong tab Hệ Thống."
 }

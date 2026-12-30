@@ -1,14 +1,11 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.3.0
+version: 3.3.1
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.3.0:
-  - Mới: Nút Hoàn tác (Undo) 1 bước cho thao tác hàng loạt & Build Nhanh.
-  - Mới: Lọc "Đang có" (kèm nút trừ/xóa đồ thừa), ghim "Yêu thích" (★) và hiện mô tả ngắn từng món đồ.
-  - Mới: Quản lý "Chuồng đang nuôi" trong tab Linh Thú (nâng Max hoặc xóa linh thú đang có).
-  - Mới: Kéo thả nút nổi sang vị trí bất kỳ (tự nhớ) + phím Esc đóng bảng nhanh.
-  - Giữ nguyên: Tất Cả Đồ, Lọc Hệ, Linh Thú, Nhân Vật, Kinh Mạch & Build, Hệ Thống (tự động cập nhật & kiểm tra API).
+  Kho Bảo Vạn Kiếp (All-in-One) v3.3.1:
+  - Sửa lỗi trùng phím K: đổi phím tắt mặc định sang F8 và cho phép tùy chọn phím tắt (F8, F9, Alt+K, ~ hoặc Tắt) trong tab Hệ Thống.
+  - Đầy đủ: Tất Cả Đồ, Lọc Hệ, Linh Thú (kèm quản lý chuồng), Nhân Vật, Kinh Mạch & Build, Hoàn tác (Undo), Yêu thích (★), kéo thả nút nổi và tự động cập nhật.
 script: main.js
