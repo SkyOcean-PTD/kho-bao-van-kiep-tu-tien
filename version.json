@@ -1,0 +1,7 @@
+{
+  "version": "3.1.0",
+  "gameVersion": "0.3.5",
+  "jsUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/main.js",
+  "yamlUrl": "https://raw.githubusercontent.com/phungtiendat28-arch/kho-bao-van-kiep-tu-tien/main/mod.yaml",
+  "changelog": "Bản v3.1.0: Tự động kiểm tra cấu trúc API game và tự động cập nhật mod."
+}
