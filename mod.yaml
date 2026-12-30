@@ -5,10 +5,8 @@ api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.0 (Bản Hoàn Thiện Toàn Diện):
-  - Mới: Chỉnh trực tiếp Cảnh giới, Tiểu cảnh giới, Tuổi hiện tại và Trẻ hóa + Xóa thọ nguyên đã mất.
-  - Mới: Đổi Linh Căn (Thiên/Biến dị/Song/Tạp + Hệ) và Thể Chất ngay giữa kiếp.
-  - Mới: Max cấp Tông môn & công tích, Xóa sạch Thù Oán & Truy Sát, Max Danh Vọng các thế lực.
-  - Mới: Tab 🤝 NPC tìm kiếm không dấu và kéo Hảo cảm lên 100 cho từng NPC hoặc hàng loạt.
-  - Đầy đủ: Tất Cả Đồ, Lọc Hệ, Linh Thú (kèm quản lý chuồng), Nhân Vật, Kinh Mạch & Build, Hoàn tác (Undo), Yêu thích (★), kéo thả nút nổi, đổi phím tắt (mặc định F8) và tự động cập nhật.
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.0 (Bản Hoàn Thiện Đầy Đủ):
+  - Gom gọn còn 6 tab chính: Kho Đồ (Tất cả / Lọc hệ chặt / Dọn túi nhanh), Linh Thú (tách 5 nhóm + Max đồng bộ), Nhân Vật (chỉ số sâu + Max an toàn + Linh căn/Thể chất + Tông môn + Build nhanh), Kinh Mạch (Tự xếp tối ưu + Bảng so sánh Trước/Sau + Hoàn tác 3 bước), Radar & NPC (Quét sự kiện, đấu giá, tông môn, ghim chỉ đường + Hảo cảm NPC), Hệ Thống.
+  - Chuẩn hóa 100% hàm tìm kiếm không dấu, hỗ trợ đa từ khóa ở mọi tab.
+  - Giữ nguyên localStorage cũ và không xung đột với modData của các mod khác.
 script: main.js
