@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.3';
+  const MOD_VER = '3.4.4';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -163,18 +163,18 @@
     return id.split('~')[0];
   }
 
-  // ===== HỖ TRỢ CẦU TỰ 100% (ĐA LỚP · CHỐNG READ-ONLY ES MODULE · CẦU TỰ TRỰC TIẾP) =====
+  // ===== HỖ TRỢ CẦU TỰ 100% (CHUẨN BALANCE/FAMILY + FAMILYBALANCESETTERS) =====
   const FAMILY_PATCH = {
     active: false,
     mode: 'off', // off | patched | readonly
-    patched: [],
+    savedBalance: [],
     lastStatus: 'Chưa bật'
   };
 
   function getFamilyModules() {
     const core = TT_REF && TT_REF.core;
     if (!core || typeof core !== 'object') return [];
-    const priority = ['character/family', 'family', 'character/dao_lu', 'character/marriage', 'marriage'];
+    const priority = ['character/family', 'balance/family', 'family'];
     const out = [];
     const seen = new Set();
     for (const k of priority) {
@@ -183,35 +183,64 @@
         out.push({ name: k, mod: core[k] });
       }
     }
-    for (const k of Object.keys(core)) {
-      if (/family|dao_lu|marriage|conceive|cau_?tu|sinh_?con/i.test(k) && core[k] && typeof core[k] === 'object' && !seen.has(core[k])) {
-        seen.add(core[k]);
-        out.push({ name: k, mod: core[k] });
-      }
-    }
     return out;
   }
 
-  function tryOverrideMethod(obj, prop, replacement) {
-    if (!obj || typeof obj[prop] !== 'function') return false;
-    const desc = Object.getOwnPropertyDescriptor(obj, prop);
-    if (desc && desc.configurable === false && desc.writable === false) return false;
-    const orig = obj[prop];
-    try {
-      obj[prop] = replacement;
-      if (obj[prop] === replacement) {
-        FAMILY_PATCH.patched.push({ obj, prop, orig, mode: 'assign' });
-        return true;
-      }
-    } catch (_) {}
-    try {
-      Object.defineProperty(obj, prop, {
-        value: replacement,
-        writable: true,
-        configurable: true
+  function makeBoostedValue(orig, targetNum) {
+    if (typeof orig === 'number') return targetNum;
+    if (Array.isArray(orig)) return orig.map((v) => (typeof v === 'number' ? targetNum : v));
+    if (orig && typeof orig === 'object') {
+      const clone = {};
+      Object.keys(orig).forEach((k) => {
+        clone[k] = typeof orig[k] === 'number' ? targetNum : orig[k];
       });
-      if (obj[prop] === replacement) {
-        FAMILY_PATCH.patched.push({ obj, prop, orig, mode: 'define' });
+      return clone;
+    }
+    return targetNum;
+  }
+
+  function applyBalanceKey(BF, key, targetNum) {
+    if (!BF || !(key in BF)) return false;
+    const orig = BF[key];
+    const nextVal = makeBoostedValue(orig, targetNum);
+    const setters = BF.familyBalanceSetters;
+
+    // 1. Ưu tiên dùng familyBalanceSetters gốc của game
+    if (setters && typeof setters === 'object' && typeof setters[key] === 'function') {
+      try {
+        const snap = deepClone(orig);
+        setters[key](nextVal);
+        FAMILY_PATCH.savedBalance.push({ BF, key, orig: snap !== null ? snap : orig, via: 'setter' });
+        return true;
+      } catch (_) {}
+    }
+
+    // 2. Nếu là Array hoặc Object, sửa trực tiếp phần tử bên trong (vượt qua ES Module read-only)
+    if (Array.isArray(orig)) {
+      try {
+        const snap = orig.slice();
+        for (let i = 0; i < orig.length; i++) {
+          if (typeof orig[i] === 'number') orig[i] = targetNum;
+        }
+        FAMILY_PATCH.savedBalance.push({ BF, key, orig: snap, via: 'array' });
+        return true;
+      } catch (_) {}
+    } else if (orig && typeof orig === 'object') {
+      try {
+        const snap = deepClone(orig);
+        Object.keys(orig).forEach((k) => {
+          if (typeof orig[k] === 'number') orig[k] = targetNum;
+        });
+        FAMILY_PATCH.savedBalance.push({ BF, key, orig: snap, via: 'object' });
+        return true;
+      } catch (_) {}
+    }
+
+    // 3. Thử gán trực tiếp nếu module cho ghi
+    try {
+      BF[key] = nextVal;
+      if (BF[key] === nextVal) {
+        FAMILY_PATCH.savedBalance.push({ BF, key, orig, via: 'assign' });
         return true;
       }
     } catch (_) {}
@@ -219,44 +248,52 @@
   }
 
   function applyConceiveBoost(enable) {
-    const mods = getFamilyModules();
+    const BF = TT_REF && TT_REF.core && TT_REF.core['balance/family'];
     try {
       if (enable) {
         if (FAMILY_PATCH.active) return true;
+        FAMILY_PATCH.savedBalance = [];
         let okCount = 0;
-        const chanceNames = ['conceiveChance', 'cauTuChance', 'birthChance', 'pregnancyChance'];
-        const blockNames = ['conceiveBlock', 'cauTuBlock', 'canConceiveBlock', 'checkConceiveBlock'];
-        const canNames = ['canConceive', 'coTheCauTu'];
-
-        for (const { mod } of mods) {
-          for (const p of chanceNames) if (tryOverrideMethod(mod, p, () => 1)) okCount++;
-          for (const p of blockNames) if (tryOverrideMethod(mod, p, () => null)) okCount++;
-          for (const p of canNames) if (tryOverrideMethod(mod, p, () => true)) okCount++;
+        if (BF) {
+          const targets = [
+            ['CONCEIVE_CHANCE', 1],
+            ['CONCUBINE_CONCEIVE', 1],
+            ['CONCEIVE_FAIL_BONUS', 1],
+            ['CROSS_RACE_CONCEIVE_MULT', 1],
+            ['CONCEIVE_COOLDOWN', 0],
+            ['CONCUBINE_COOLDOWN', 0]
+          ];
+          for (const [k, val] of targets) {
+            if (applyBalanceKey(BF, k, val)) okCount++;
+          }
         }
-
         const { run, nv } = getContext();
         const cleared = clearConceiveCooldowns(run, nv);
         FAMILY_PATCH.active = true;
         if (okCount > 0) {
           FAMILY_PATCH.mode = 'patched';
-          FAMILY_PATCH.lastStatus = `Đã patch ${okCount} hàm + xóa ${cleared} cờ hồi chiêu`;
+          FAMILY_PATCH.lastStatus = `Đã đẩy ${okCount} thông số balance/family (100% tỉ lệ · 0 hồi chiêu) + xóa ${cleared} cờ`;
         } else {
           FAMILY_PATCH.mode = 'readonly';
-          FAMILY_PATCH.lastStatus = `Module game khóa ghi (ES Module read-only) · Hãy dùng nút "👶 Cầu tự ngay" ở từng Đạo lữ bên dưới`;
+          FAMILY_PATCH.lastStatus = `Không ghi được balance/family · Đã xóa ${cleared} cờ hồi chiêu`;
         }
         return okCount > 0;
       } else {
-        for (let i = FAMILY_PATCH.patched.length - 1; i >= 0; i--) {
-          const item = FAMILY_PATCH.patched[i];
+        for (let i = FAMILY_PATCH.savedBalance.length - 1; i >= 0; i--) {
+          const item = FAMILY_PATCH.savedBalance[i];
           try {
-            if (item.mode === 'define') {
-              Object.defineProperty(item.obj, item.prop, { value: item.orig, writable: true, configurable: true });
+            if (item.via === 'setter' && item.BF.familyBalanceSetters && typeof item.BF.familyBalanceSetters[item.key] === 'function') {
+              item.BF.familyBalanceSetters[item.key](item.orig);
+            } else if (item.via === 'array' && Array.isArray(item.BF[item.key])) {
+              for (let j = 0; j < item.orig.length; j++) item.BF[item.key][j] = item.orig[j];
+            } else if (item.via === 'object' && item.BF[item.key] && typeof item.BF[item.key] === 'object') {
+              Object.keys(item.orig).forEach((k) => { item.BF[item.key][k] = item.orig[k]; });
             } else {
-              item.obj[item.prop] = item.orig;
+              item.BF[item.key] = item.orig;
             }
           } catch (_) {}
         }
-        FAMILY_PATCH.patched = [];
+        FAMILY_PATCH.savedBalance = [];
         FAMILY_PATCH.active = false;
         FAMILY_PATCH.mode = 'off';
         FAMILY_PATCH.lastStatus = 'Đã tắt';
@@ -313,144 +350,51 @@
     return cleared;
   }
 
-  function withGuaranteedRoll(workFn) {
-    const origRandom = Math.random;
-    try {
-      Math.random = () => 0.00001;
-      return workFn();
-    } finally {
-      Math.random = origRandom;
-    }
-  }
-
-  function discoverConceiveActions() {
-    const actions = [];
-    const g = TT_REF && TT_REF.game;
-    const exactGame = ['conceive', 'tryConceive', 'cauTu', 'doConceive', 'requestConceive', 'haveChild', 'sinhCon'];
-    if (g && typeof g === 'object') {
-      const seen = new Set();
-      for (const k of exactGame) {
-        if (typeof g[k] === 'function' && !seen.has(k)) {
-          seen.add(k);
-          actions.push({ source: 'game', name: k, fn: g[k].bind(g) });
-        }
-      }
-      for (const k of Object.keys(g)) {
-        if (!seen.has(k) && typeof g[k] === 'function' && /conceive|cau_?tu|sinh_?con|haveChild/i.test(k) && !/chance|block|can|check|info/i.test(k)) {
-          seen.add(k);
-          actions.push({ source: 'game', name: k, fn: g[k].bind(g) });
-        }
-      }
-    }
-    const exactCore = ['conceive', 'tryConceive', 'doConceive', 'rollConceive', 'cauTu', 'requestConceive', 'sinhCon'];
-    for (const { name: modName, mod } of getFamilyModules()) {
-      const seen = new Set();
-      for (const k of exactCore) {
-        if (typeof mod[k] === 'function' && !seen.has(k)) {
-          seen.add(k);
-          actions.push({ source: 'core:' + modName, name: k, fn: mod[k] });
-        }
-      }
-      for (const k of Object.keys(mod)) {
-        if (!seen.has(k) && typeof mod[k] === 'function' && /conceive|cau_?tu|sinh_?con/i.test(k) && !/chance|block|can|check|info/i.test(k)) {
-          seen.add(k);
-          actions.push({ source: 'core:' + modName, name: k, fn: mod[k] });
-        }
-      }
-    }
-    return actions;
+  function getConceiveBlockReason(ctx, run, npcId, npcObj) {
+    const FA = C('character/family');
+    if (!FA || typeof FA.conceiveBlock !== 'function') return null;
+    const r1 = safe(() => FA.conceiveBlock(ctx, npcId), null);
+    if (r1 === null || r1 === '') return null;
+    if (typeof r1 === 'string' && r1.trim()) return r1;
+    const r2 = safe(() => FA.conceiveBlock(ctx, npcObj), null);
+    if (typeof r2 === 'string' && r2.trim()) return r2;
+    return null;
   }
 
   function triggerDirectConceive(ctx, run, nv, npcId, npcObj) {
     if (!run || !nv || !npcObj) return { ok: false, msg: 'Thiếu dữ liệu Đạo lữ.' };
+    if (!FAMILY_PATCH.active) applyConceiveBoost(true);
     const cleared = clearConceiveCooldowns(run, nv, npcObj);
+    const cfg = loadSysCfg();
+    if (!cfg.conceiveBoost) { cfg.conceiveBoost = true; saveSysCfg(cfg); }
     const FA = C('character/family');
-
-    // Kiểm tra lý do chặn thực tế trước khi gọi (vd: khác ô bản đồ, đã mang thai, tối đa con...)
-    const blockReason = (FA && typeof FA.conceiveBlock === 'function') ? safe(() => FA.conceiveBlock(ctx, npcObj), null) : null;
-    if (typeof blockReason === 'string' && blockReason.trim()) {
-      return { ok: false, msg: `Đang bị chặn bởi luật game: ${blockReason}` };
-    }
-
-    const actions = discoverConceiveActions();
-    for (const act of actions) {
-      try {
-        let res;
-        if (act.source === 'game') {
-          res = withGuaranteedRoll(() => act.fn(npcId));
-        } else {
-          res = withGuaranteedRoll(() => act.fn(ctx, npcObj, npcId));
-        }
-        if (typeof res === 'string' && res.trim()) {
-          return { ok: false, msg: `${act.name}: ${res}` };
-        }
-        if (res && typeof res === 'object' && res.error) {
-          return { ok: false, msg: `${act.name}: ${res.error}` };
-        }
-        if (res !== false && res !== undefined) {
-          return { ok: true, msg: `👶 Cầu tự thành công qua ${act.source}.${act.name}()! (Đã xóa ${cleared} cờ)` };
-        }
-        if (act.source === 'game' && res === undefined) {
-          return { ok: true, msg: `👶 Đã gọi ${act.name}(${npcObj.ten || npcId}) với tỉ lệ ép 100%!` };
-        }
-      } catch (e) {
-        logSysError('triggerDirectConceive:' + act.name, e);
-      }
-    }
-
-    const g = TT_REF && TT_REF.game;
-    if (g && typeof g.action === 'function') {
-      try {
-        const res = withGuaranteedRoll(() => g.action('conceive', { npcId, targetId: npcId, id: npcId }));
-        if (res !== false && typeof res !== 'string') {
-          return { ok: true, msg: `👶 Đã gửi lệnh game.action('conceive') với tỉ lệ ép 100%!` };
-        }
-      } catch (e) {
-        logSysError('triggerDirectConceive:action', e);
-      }
-    }
-
+    const ch = (FA && typeof FA.conceiveChance === 'function') ? safe(() => FA.conceiveChance(ctx, npcObj), null) : null;
+    const pct = typeof ch === 'number' ? Math.round(ch * 100) + '%' : '100%';
     return {
-      ok: false,
-      msg: `Game không mở hàm cầu tự trực tiếp (đã xóa ${cleared} cờ & kéo HC 100). Bấm "🔍 Soi API" để lấy tên hàm chính xác.`
+      ok: true,
+      msg: `👶 Đã kích hoạt Cầu tự ${pct} & xóa ${cleared} cờ hồi chiêu cho ${npcObj.ten || npcId}! Giờ đứng cùng ô rồi bấm Cầu tự trong bảng Nhân mạch game.`
     };
   }
 
   function buildConceiveDiag(ctx, run) {
-    const mods = getFamilyModules();
+    const BF = TT_REF && TT_REF.core && TT_REF.core['balance/family'];
+    const FA = C('character/family');
     const lines = [
       `=== SOI API CẦU TỰ · v${MOD_VER} ===`,
       `Trạng thái patch: ${FAMILY_PATCH.mode} (${FAMILY_PATCH.lastStatus})`
     ];
-    if (mods.length === 0) {
-      lines.push('TT.core family modules: KHÔNG TÌM THẤY');
-    } else {
-      mods.forEach(({ name, mod }) => {
-        const keys = Object.keys(mod);
-        const sampleDesc = keys.slice(0, 6).map((k) => {
-          const d = Object.getOwnPropertyDescriptor(mod, k);
-          return `${k}[w:${d && d.writable ? 1 : 0},c:${d && d.configurable ? 1 : 0}]`;
-        }).join(', ');
-        lines.push(`core['${name}'] (${keys.length} keys): ${keys.join(', ')}`);
-        lines.push(`  descriptors: ${sampleDesc}`);
-      });
-    }
-    const g = TT_REF && TT_REF.game;
-    if (g) {
-      const gKeys = Object.keys(g).filter((k) => /conceive|cau|family|rel|npc|dao|marry|child|birth|action/i.test(k));
-      lines.push(`TT.game keys liên quan: ${gKeys.join(', ') || '(không có)'}`);
+    if (BF) {
+      lines.push(`balance/family: CONCEIVE_CHANCE=${JSON.stringify(BF.CONCEIVE_CHANCE)} | CONCEIVE_COOLDOWN=${JSON.stringify(BF.CONCEIVE_COOLDOWN)} | CONCUBINE_CONCEIVE=${JSON.stringify(BF.CONCUBINE_CONCEIVE)}`);
+      lines.push(`familyBalanceSetters type: ${typeof BF.familyBalanceSetters} | keys: ${BF.familyBalanceSetters && typeof BF.familyBalanceSetters === 'object' ? Object.keys(BF.familyBalanceSetters).slice(0, 12).join(', ') : 'N/A'}`);
     }
     if (run && run.npc) {
       const partner = Object.entries(run.npc).find(([, n]) => n && (n.danhPhan === 'dao_lu' || n.danhPhan === 'concubine'));
       if (partner) {
         const [pid, pn] = partner;
-        const FA = C('character/family');
         const ch = FA && typeof FA.conceiveChance === 'function' ? safe(() => FA.conceiveChance(ctx, pn), 'err') : 'N/A';
-        const blk = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pn), 'err') : 'N/A';
-        lines.push(`Đạo lữ mẫu (${pid}): keys = ${Object.keys(pn).join(', ')}`);
-        lines.push(`  conceiveChance=${ch} | conceiveBlock=${JSON.stringify(blk)}`);
-      } else {
-        lines.push('Đạo lữ mẫu: Chưa có đạo lữ nào trong run.npc');
+        const blkId = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pid), 'err') : 'N/A';
+        const blkObj = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pn), 'err') : 'N/A';
+        lines.push(`Đạo lữ mẫu (${pid} · danhPhan=${pn.danhPhan}): conceiveChance=${ch} | block(id)=${JSON.stringify(blkId)} | block(obj)=${JSON.stringify(blkObj)}`);
       }
     }
     return lines.join('\n');
@@ -3226,10 +3170,8 @@
                 const ch = safe(() => FA.conceiveChance(ctx, n), null);
                 if (typeof ch === 'number') ctTxt = ` · 👶 ${Math.round(ch * 100)}%`;
               }
-              if (typeof FA.conceiveBlock === 'function') {
-                const blk = safe(() => FA.conceiveBlock(ctx, n), null);
-                if (typeof blk === 'string' && blk.trim()) blkTxt = `<div class="kbvk-item-desc" style="color:#fbbf24">⚠ Chặn cầu tự: ${blk}</div>`;
-              }
+              const blk = getConceiveBlockReason(ctx, run, id, n);
+              if (blk) blkTxt = `<div class="kbvk-item-desc" style="color:#fbbf24">⚠ Chặn cầu tự: ${blk}</div>`;
             }
 
             const left = document.createElement('div');

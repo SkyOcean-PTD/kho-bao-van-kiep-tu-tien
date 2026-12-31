@@ -1,8 +1,8 @@
 {
-  "version": "3.4.3",
+  "version": "3.4.4",
   "gameVersion": "0.3.6d",
   "apiVersion": 1,
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "v3.4.3: Sửa lỗi tính năng Cầu tự (chống lỗi ES Module read-only, thêm nút Cầu tự ngay ép 100% trực tiếp từng Đạo lữ, hiển thị lý do chặn conceiveBlock, quét sâu cờ hồi chiêu & nút Soi API chẩn đoán)."
+  "changelog": "v3.4.4: Sửa triệt để tính năng Cầu tự 100% bằng core['balance/family'] & familyBalanceSetters gốc của game (đẩy tỉ lệ lên 100% và hồi chiêu về 0, vượt qua hoàn toàn ES Module read-only)."
 }
