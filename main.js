@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.2';
+  const MOD_VER = '3.4.3';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -163,47 +163,297 @@
     return id.split('~')[0];
   }
 
-  // ===== HỖ TRỢ CẦU TỰ 100% (AN TOÀN, BẬT/TẮT ĐƯỢC) =====
-  const FAMILY_PATCH = { active: false, origChance: null, origBlock: null };
-  function applyConceiveBoost(enable) {
-    const FA = TT_REF && TT_REF.core && TT_REF.core['character/family'];
-    if (!FA) return false;
-    try {
-      if (enable && !FAMILY_PATCH.active) {
-        if (typeof FA.conceiveChance === 'function') {
-          FAMILY_PATCH.origChance = FA.conceiveChance;
-          FA.conceiveChance = () => 1;
-        }
-        if (typeof FA.conceiveBlock === 'function') {
-          FAMILY_PATCH.origBlock = FA.conceiveBlock;
-          FA.conceiveBlock = () => null;
-        }
-        FAMILY_PATCH.active = true;
-      } else if (!enable && FAMILY_PATCH.active) {
-        if (FAMILY_PATCH.origChance) FA.conceiveChance = FAMILY_PATCH.origChance;
-        if (FAMILY_PATCH.origBlock) FA.conceiveBlock = FAMILY_PATCH.origBlock;
-        FAMILY_PATCH.active = false;
+  // ===== HỖ TRỢ CẦU TỰ 100% (ĐA LỚP · CHỐNG READ-ONLY ES MODULE · CẦU TỰ TRỰC TIẾP) =====
+  const FAMILY_PATCH = {
+    active: false,
+    mode: 'off', // off | patched | readonly
+    patched: [],
+    lastStatus: 'Chưa bật'
+  };
+
+  function getFamilyModules() {
+    const core = TT_REF && TT_REF.core;
+    if (!core || typeof core !== 'object') return [];
+    const priority = ['character/family', 'family', 'character/dao_lu', 'character/marriage', 'marriage'];
+    const out = [];
+    const seen = new Set();
+    for (const k of priority) {
+      if (core[k] && typeof core[k] === 'object' && !seen.has(core[k])) {
+        seen.add(core[k]);
+        out.push({ name: k, mod: core[k] });
       }
-      return true;
+    }
+    for (const k of Object.keys(core)) {
+      if (/family|dao_lu|marriage|conceive|cau_?tu|sinh_?con/i.test(k) && core[k] && typeof core[k] === 'object' && !seen.has(core[k])) {
+        seen.add(core[k]);
+        out.push({ name: k, mod: core[k] });
+      }
+    }
+    return out;
+  }
+
+  function tryOverrideMethod(obj, prop, replacement) {
+    if (!obj || typeof obj[prop] !== 'function') return false;
+    const desc = Object.getOwnPropertyDescriptor(obj, prop);
+    if (desc && desc.configurable === false && desc.writable === false) return false;
+    const orig = obj[prop];
+    try {
+      obj[prop] = replacement;
+      if (obj[prop] === replacement) {
+        FAMILY_PATCH.patched.push({ obj, prop, orig, mode: 'assign' });
+        return true;
+      }
+    } catch (_) {}
+    try {
+      Object.defineProperty(obj, prop, {
+        value: replacement,
+        writable: true,
+        configurable: true
+      });
+      if (obj[prop] === replacement) {
+        FAMILY_PATCH.patched.push({ obj, prop, orig, mode: 'define' });
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function applyConceiveBoost(enable) {
+    const mods = getFamilyModules();
+    try {
+      if (enable) {
+        if (FAMILY_PATCH.active) return true;
+        let okCount = 0;
+        const chanceNames = ['conceiveChance', 'cauTuChance', 'birthChance', 'pregnancyChance'];
+        const blockNames = ['conceiveBlock', 'cauTuBlock', 'canConceiveBlock', 'checkConceiveBlock'];
+        const canNames = ['canConceive', 'coTheCauTu'];
+
+        for (const { mod } of mods) {
+          for (const p of chanceNames) if (tryOverrideMethod(mod, p, () => 1)) okCount++;
+          for (const p of blockNames) if (tryOverrideMethod(mod, p, () => null)) okCount++;
+          for (const p of canNames) if (tryOverrideMethod(mod, p, () => true)) okCount++;
+        }
+
+        const { run, nv } = getContext();
+        const cleared = clearConceiveCooldowns(run, nv);
+        FAMILY_PATCH.active = true;
+        if (okCount > 0) {
+          FAMILY_PATCH.mode = 'patched';
+          FAMILY_PATCH.lastStatus = `Đã patch ${okCount} hàm + xóa ${cleared} cờ hồi chiêu`;
+        } else {
+          FAMILY_PATCH.mode = 'readonly';
+          FAMILY_PATCH.lastStatus = `Module game khóa ghi (ES Module read-only) · Hãy dùng nút "👶 Cầu tự ngay" ở từng Đạo lữ bên dưới`;
+        }
+        return okCount > 0;
+      } else {
+        for (let i = FAMILY_PATCH.patched.length - 1; i >= 0; i--) {
+          const item = FAMILY_PATCH.patched[i];
+          try {
+            if (item.mode === 'define') {
+              Object.defineProperty(item.obj, item.prop, { value: item.orig, writable: true, configurable: true });
+            } else {
+              item.obj[item.prop] = item.orig;
+            }
+          } catch (_) {}
+        }
+        FAMILY_PATCH.patched = [];
+        FAMILY_PATCH.active = false;
+        FAMILY_PATCH.mode = 'off';
+        FAMILY_PATCH.lastStatus = 'Đã tắt';
+        return true;
+      }
     } catch (e) {
       logSysError('applyConceiveBoost', e);
+      FAMILY_PATCH.mode = 'readonly';
+      FAMILY_PATCH.lastStatus = 'Lỗi patch: ' + (e && e.message ? e.message : e);
       return false;
     }
   }
 
-  function clearConceiveCooldowns(run) {
-    if (!run || !run.npc) return 0;
+  function clearCooldownFieldsOnObj(obj, depth) {
+    if (!obj || typeof obj !== 'object' || (depth || 0) > 2) return 0;
     let cleared = 0;
-    Object.values(run.npc).forEach((n) => {
-      if (!n || typeof n !== 'object') return;
-      if (n.danhPhan !== 'dao_lu' && n.danhPhan !== 'concubine') return;
-      Object.keys(n).forEach((k) => {
-        if (/conceive|cauTu|cau_tu|birth|sinhCon|pregnant|thai/i.test(k) && (typeof n[k] === 'number' || typeof n[k] === 'boolean')) {
-          if (n[k]) { n[k] = typeof n[k] === 'boolean' ? false : 0; cleared++; }
-        }
-      });
+    const keyRe = /conceive|cauTu|cau_tu|birth|sinhCon|sinh_con|pregnant|thai|mangThai|lastConceive|namCauTu|namSinhCon/i;
+    Object.keys(obj).forEach((k) => {
+      if (!keyRe.test(k)) return;
+      const v = obj[k];
+      if (typeof v === 'number' && v !== 0) { obj[k] = 0; cleared++; }
+      else if (typeof v === 'boolean' && v) { obj[k] = false; cleared++; }
+      else if (v && typeof v === 'object' && !Array.isArray(v)) {
+        cleared += clearCooldownFieldsOnObj(v, (depth || 0) + 1);
+      }
     });
     return cleared;
+  }
+
+  function clearConceiveCooldowns(run, nv, onlyNpc) {
+    let cleared = 0;
+    const targets = onlyNpc ? [onlyNpc] : (run && run.npc ? Object.values(run.npc) : []);
+    targets.forEach((n) => {
+      if (!n || typeof n !== 'object') return;
+      if (!onlyNpc && n.danhPhan !== 'dao_lu' && n.danhPhan !== 'concubine') return;
+      cleared += clearCooldownFieldsOnObj(n, 0);
+      if (typeof n.haoCam === 'number' && n.haoCam < 100) { n.haoCam = 100; cleared++; }
+      if (n.chuaGap) { n.chuaGap = false; cleared++; }
+    });
+    if (run && run.flags && typeof run.flags === 'object') {
+      Object.keys(run.flags).forEach((k) => {
+        if (/conceive|cau_?tu|birth|sinh_?con|thai/i.test(k) && /cd|cooldown|block|lock|wait|fail|delay|nam|year/i.test(k)) {
+          delete run.flags[k];
+          cleared++;
+        }
+      });
+    }
+    if (run && run.cooldowns && typeof run.cooldowns === 'object') {
+      cleared += clearCooldownFieldsOnObj(run.cooldowns, 0);
+    }
+    if (nv && typeof nv === 'object') {
+      cleared += clearCooldownFieldsOnObj(nv, 0);
+    }
+    return cleared;
+  }
+
+  function withGuaranteedRoll(workFn) {
+    const origRandom = Math.random;
+    try {
+      Math.random = () => 0.00001;
+      return workFn();
+    } finally {
+      Math.random = origRandom;
+    }
+  }
+
+  function discoverConceiveActions() {
+    const actions = [];
+    const g = TT_REF && TT_REF.game;
+    const exactGame = ['conceive', 'tryConceive', 'cauTu', 'doConceive', 'requestConceive', 'haveChild', 'sinhCon'];
+    if (g && typeof g === 'object') {
+      const seen = new Set();
+      for (const k of exactGame) {
+        if (typeof g[k] === 'function' && !seen.has(k)) {
+          seen.add(k);
+          actions.push({ source: 'game', name: k, fn: g[k].bind(g) });
+        }
+      }
+      for (const k of Object.keys(g)) {
+        if (!seen.has(k) && typeof g[k] === 'function' && /conceive|cau_?tu|sinh_?con|haveChild/i.test(k) && !/chance|block|can|check|info/i.test(k)) {
+          seen.add(k);
+          actions.push({ source: 'game', name: k, fn: g[k].bind(g) });
+        }
+      }
+    }
+    const exactCore = ['conceive', 'tryConceive', 'doConceive', 'rollConceive', 'cauTu', 'requestConceive', 'sinhCon'];
+    for (const { name: modName, mod } of getFamilyModules()) {
+      const seen = new Set();
+      for (const k of exactCore) {
+        if (typeof mod[k] === 'function' && !seen.has(k)) {
+          seen.add(k);
+          actions.push({ source: 'core:' + modName, name: k, fn: mod[k] });
+        }
+      }
+      for (const k of Object.keys(mod)) {
+        if (!seen.has(k) && typeof mod[k] === 'function' && /conceive|cau_?tu|sinh_?con/i.test(k) && !/chance|block|can|check|info/i.test(k)) {
+          seen.add(k);
+          actions.push({ source: 'core:' + modName, name: k, fn: mod[k] });
+        }
+      }
+    }
+    return actions;
+  }
+
+  function triggerDirectConceive(ctx, run, nv, npcId, npcObj) {
+    if (!run || !nv || !npcObj) return { ok: false, msg: 'Thiếu dữ liệu Đạo lữ.' };
+    const cleared = clearConceiveCooldowns(run, nv, npcObj);
+    const FA = C('character/family');
+
+    // Kiểm tra lý do chặn thực tế trước khi gọi (vd: khác ô bản đồ, đã mang thai, tối đa con...)
+    const blockReason = (FA && typeof FA.conceiveBlock === 'function') ? safe(() => FA.conceiveBlock(ctx, npcObj), null) : null;
+    if (typeof blockReason === 'string' && blockReason.trim()) {
+      return { ok: false, msg: `Đang bị chặn bởi luật game: ${blockReason}` };
+    }
+
+    const actions = discoverConceiveActions();
+    for (const act of actions) {
+      try {
+        let res;
+        if (act.source === 'game') {
+          res = withGuaranteedRoll(() => act.fn(npcId));
+        } else {
+          res = withGuaranteedRoll(() => act.fn(ctx, npcObj, npcId));
+        }
+        if (typeof res === 'string' && res.trim()) {
+          return { ok: false, msg: `${act.name}: ${res}` };
+        }
+        if (res && typeof res === 'object' && res.error) {
+          return { ok: false, msg: `${act.name}: ${res.error}` };
+        }
+        if (res !== false && res !== undefined) {
+          return { ok: true, msg: `👶 Cầu tự thành công qua ${act.source}.${act.name}()! (Đã xóa ${cleared} cờ)` };
+        }
+        if (act.source === 'game' && res === undefined) {
+          return { ok: true, msg: `👶 Đã gọi ${act.name}(${npcObj.ten || npcId}) với tỉ lệ ép 100%!` };
+        }
+      } catch (e) {
+        logSysError('triggerDirectConceive:' + act.name, e);
+      }
+    }
+
+    const g = TT_REF && TT_REF.game;
+    if (g && typeof g.action === 'function') {
+      try {
+        const res = withGuaranteedRoll(() => g.action('conceive', { npcId, targetId: npcId, id: npcId }));
+        if (res !== false && typeof res !== 'string') {
+          return { ok: true, msg: `👶 Đã gửi lệnh game.action('conceive') với tỉ lệ ép 100%!` };
+        }
+      } catch (e) {
+        logSysError('triggerDirectConceive:action', e);
+      }
+    }
+
+    return {
+      ok: false,
+      msg: `Game không mở hàm cầu tự trực tiếp (đã xóa ${cleared} cờ & kéo HC 100). Bấm "🔍 Soi API" để lấy tên hàm chính xác.`
+    };
+  }
+
+  function buildConceiveDiag(ctx, run) {
+    const mods = getFamilyModules();
+    const lines = [
+      `=== SOI API CẦU TỰ · v${MOD_VER} ===`,
+      `Trạng thái patch: ${FAMILY_PATCH.mode} (${FAMILY_PATCH.lastStatus})`
+    ];
+    if (mods.length === 0) {
+      lines.push('TT.core family modules: KHÔNG TÌM THẤY');
+    } else {
+      mods.forEach(({ name, mod }) => {
+        const keys = Object.keys(mod);
+        const sampleDesc = keys.slice(0, 6).map((k) => {
+          const d = Object.getOwnPropertyDescriptor(mod, k);
+          return `${k}[w:${d && d.writable ? 1 : 0},c:${d && d.configurable ? 1 : 0}]`;
+        }).join(', ');
+        lines.push(`core['${name}'] (${keys.length} keys): ${keys.join(', ')}`);
+        lines.push(`  descriptors: ${sampleDesc}`);
+      });
+    }
+    const g = TT_REF && TT_REF.game;
+    if (g) {
+      const gKeys = Object.keys(g).filter((k) => /conceive|cau|family|rel|npc|dao|marry|child|birth|action/i.test(k));
+      lines.push(`TT.game keys liên quan: ${gKeys.join(', ') || '(không có)'}`);
+    }
+    if (run && run.npc) {
+      const partner = Object.entries(run.npc).find(([, n]) => n && (n.danhPhan === 'dao_lu' || n.danhPhan === 'concubine'));
+      if (partner) {
+        const [pid, pn] = partner;
+        const FA = C('character/family');
+        const ch = FA && typeof FA.conceiveChance === 'function' ? safe(() => FA.conceiveChance(ctx, pn), 'err') : 'N/A';
+        const blk = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pn), 'err') : 'N/A';
+        lines.push(`Đạo lữ mẫu (${pid}): keys = ${Object.keys(pn).join(', ')}`);
+        lines.push(`  conceiveChance=${ch} | conceiveBlock=${JSON.stringify(blk)}`);
+      } else {
+        lines.push('Đạo lữ mẫu: Chưa có đạo lữ nào trong run.npc');
+      }
+    }
+    return lines.join('\n');
   }
 
   // ===== CHUẨN HÓA & ĐỊNH DẠNG =====
@@ -421,7 +671,7 @@
     addCheck('tt.game.readCtx()', !!(t && t.game && typeof t.game.readCtx === 'function'), 'OK', true);
     addCheck('TT.core Proxy', !!(t && t.core), t && t.core ? `OK (${Object.keys(t.core).length} module)` : 'Không có TT.core', false);
     addCheck('tinhKinhMach', !!fn('character/kinh_mach', 'tinhKinhMach'), fn('character/kinh_mach', 'tinhKinhMach') ? 'OK' : 'Thiếu hàm gốc', false);
-    addCheck('character/family', !!fn('character/family', 'conceiveChance'), fn('character/family', 'conceiveChance') ? 'OK' : 'Thiếu module gia đình', false);
+    addCheck('character/family', getFamilyModules().length > 0, getFamilyModules().length > 0 ? `OK (${getFamilyModules().length} module · ${FAMILY_PATCH.mode})` : 'Thiếu module gia đình', false);
     const status = errors.length > 0 ? 'error' : 'ok';
     LAST_API_REPORT = { status, gameVer, apiVer, checkedAt: new Date().toLocaleTimeString('vi-VN'), checks, errors, warnings };
     updateFabBadge();
@@ -434,6 +684,7 @@
       `=== BÁO LỖI API · ${MOD_NAME} v${MOD_VER} ===`,
       `Game: ${rep.gameVer} (Mốc ${TARGET_GAME_VER}) · apiVersion: ${rep.apiVer}`,
       `Trạng thái: ${rep.status.toUpperCase()} · Lúc: ${rep.checkedAt}`,
+      `Cầu tự: ${FAMILY_PATCH.mode} (${FAMILY_PATCH.lastStatus})`,
       `--- Kết quả kiểm tra ---`,
       ...rep.checks.map((c) => `${c.ok ? '[OK]' : (c.critical ? '[LỖI]' : '[CẢNH BÁO]')} ${c.name}: ${c.detail}`)
     ];
@@ -2865,18 +3116,32 @@
       const npcMap = (run && run.npc && typeof run.npc === 'object') ? run.npc : {};
 
       const boostBan = document.createElement('div');
-      boostBan.className = 'kbvk-banner ' + (cfg.conceiveBoost ? 'ok' : 'warn');
-      boostBan.innerHTML = `<div><b>🏷️ Hỗ trợ Cầu tự:</b> ${cfg.conceiveBoost
-        ? 'ĐANG BẬT 100% — Đứng cùng ô với Đạo lữ rồi bấm Cầu tự trong bảng Nhân mạch game.'
-        : 'ĐANG TẮT — Bật để đẩy tỉ lệ cầu tự lên 100% & bỏ chặn cảnh giới/hồi chiêu.'}</div>`;
+      const isPatchedOk = cfg.conceiveBoost && FAMILY_PATCH.mode === 'patched';
+      boostBan.className = 'kbvk-banner ' + (isPatchedOk ? 'ok' : 'warn');
+      const boostDesc = !cfg.conceiveBoost
+        ? 'ĐANG TẮT — Bật để mở khóa & xóa hồi chiêu, hoặc bấm <b>👶 Cầu tự ngay</b> ở từng Đạo lữ bên dưới.'
+        : (isPatchedOk
+          ? `ĐANG BẬT 100% (${FAMILY_PATCH.lastStatus}) — Đứng cùng ô rồi bấm Cầu tự trong game hoặc bấm <b>👶 Cầu tự ngay</b> bên dưới.`
+          : `ĐÃ XÓA HỒI CHIÊU · ${FAMILY_PATCH.lastStatus}`);
+      boostBan.innerHTML = `<div><b>🏷️ Hỗ trợ Cầu tự:</b> ${boostDesc}</div>`;
       const boostActs = document.createElement('div');
-      boostActs.style.cssText = 'display:flex;gap:6px;flex-shrink:0;';
+      boostActs.style.cssText = 'display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;';
 
       const btnClrCd = document.createElement('button');
       btnClrCd.className = 'kbvk-qbtn'; btnClrCd.textContent = '♻ Xóa hồi chiêu';
       btnClrCd.onclick = () => {
-        const c = clearConceiveCooldowns(run);
+        const c = clearConceiveCooldowns(run, nv);
         showToast(c > 0 ? `♻ Đã xóa ${c} cờ hồi chiêu cầu tự!` : '♻ Đã quét (không có cờ hồi chiêu nào đang khóa).');
+        renderModal();
+      };
+
+      const btnDiagCt = document.createElement('button');
+      btnDiagCt.className = 'kbvk-qbtn'; btnDiagCt.textContent = '🔍 Soi API';
+      btnDiagCt.title = 'Copy thông tin API Cầu tự của game để chẩn đoán nếu gặp lỗi';
+      btnDiagCt.onclick = async () => {
+        const txt = buildConceiveDiag(ctx, run);
+        try { await navigator.clipboard.writeText(txt); showToast('📋 Đã copy thông tin API Cầu tự!'); }
+        catch (_) { prompt('Copy thông tin API Cầu tự:', txt); }
       };
 
       const btnBoost = document.createElement('button');
@@ -2885,11 +3150,15 @@
       btnBoost.onclick = () => {
         cfg.conceiveBoost = !cfg.conceiveBoost;
         saveSysCfg(cfg);
-        applyConceiveBoost(cfg.conceiveBoost);
-        showToast(cfg.conceiveBoost ? '👶 Đã bật hỗ trợ Cầu tự 100%!' : 'Đã tắt hỗ trợ Cầu tự.');
+        const patched = applyConceiveBoost(cfg.conceiveBoost);
+        if (cfg.conceiveBoost) {
+          showToast(patched ? '👶 Đã bật hỗ trợ Cầu tự 100%!' : '⚠ Module game read-only — Hãy dùng nút "👶 Cầu tự ngay" ở từng Đạo lữ!');
+        } else {
+          showToast('Đã tắt hỗ trợ Cầu tự.');
+        }
         renderModal();
       };
-      boostActs.append(btnClrCd, btnBoost);
+      boostActs.append(btnClrCd, btnDiagCt, btnBoost);
       boostBan.appendChild(boostActs);
       body.appendChild(boostBan);
 
@@ -2951,13 +3220,20 @@
             const placeTxt = slot ? ` · 📍 ${resolvePlaceName(run, ctx, slot)}` : '';
             const isPartner = n.danhPhan === 'dao_lu' || n.danhPhan === 'concubine';
             let ctTxt = '';
-            if (isPartner && alive && FA && typeof FA.conceiveChance === 'function') {
-              const ch = safe(() => FA.conceiveChance(ctx, n), null);
-              if (typeof ch === 'number') ctTxt = ` · 👶 ${Math.round(ch * 100)}%`;
+            let blkTxt = '';
+            if (isPartner && alive && FA) {
+              if (typeof FA.conceiveChance === 'function') {
+                const ch = safe(() => FA.conceiveChance(ctx, n), null);
+                if (typeof ch === 'number') ctTxt = ` · 👶 ${Math.round(ch * 100)}%`;
+              }
+              if (typeof FA.conceiveBlock === 'function') {
+                const blk = safe(() => FA.conceiveBlock(ctx, n), null);
+                if (typeof blk === 'string' && blk.trim()) blkTxt = `<div class="kbvk-item-desc" style="color:#fbbf24">⚠ Chặn cầu tự: ${blk}</div>`;
+              }
             }
 
             const left = document.createElement('div');
-            left.innerHTML = `<div><b>${ten}</b>${!alive ? ' <span style="color:#f87171">[Đã mất]</span>' : ''}${isPartner ? ' <span style="color:#f472b6">[Đạo lữ]</span>' : ''} <span class="kbvk-item-meta">· ${rName} · HC <b style="color:#f472b6">${entry.hc}</b>${ctTxt}${placeTxt}</span></div>`;
+            left.innerHTML = `<div><b>${ten}</b>${!alive ? ' <span style="color:#f87171">[Đã mất]</span>' : ''}${isPartner ? ' <span style="color:#f472b6">[Đạo lữ]</span>' : ''} <span class="kbvk-item-meta">· ${rName} · HC <b style="color:#f472b6">${entry.hc}</b>${ctTxt}${placeTxt}</span></div>` + blkTxt;
 
             const acts = document.createElement('div');
             acts.className = 'kbvk-item-actions';
@@ -2968,7 +3244,19 @@
               btnRev.onclick = () => { n.song = true; delete n.namMat; showToast(`✨ Đã hồi sinh ${ten}!`); refreshNpcList(); };
               acts.appendChild(btnRev);
             } else {
-              if (!isPartner) {
+              if (isPartner) {
+                const btnConceive = document.createElement('button');
+                btnConceive.className = 'kbvk-add-one';
+                btnConceive.style.background = '#be185d';
+                btnConceive.textContent = '👶 Cầu tự ngay';
+                btnConceive.title = 'Xóa hồi chiêu + ép tỉ lệ 100% và gọi trực tiếp hàm Cầu tự của game';
+                btnConceive.onclick = () => {
+                  const res = triggerDirectConceive(ctx, run, nv, id, n);
+                  showToast(res.msg);
+                  refreshNpcList();
+                };
+                acts.appendChild(btnConceive);
+              } else {
                 const btnMarry = document.createElement('button');
                 btnMarry.className = 'kbvk-qbtn'; btnMarry.textContent = '💍 Kết Đạo lữ';
                 btnMarry.onclick = () => { n.danhPhan = 'dao_lu'; n.haoCam = 100; n.chuaGap = false; showToast(`💍 ${ten} đã trở thành Đạo lữ (HC 100)!`); refreshNpcList(); };
