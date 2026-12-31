@@ -2,8 +2,8 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.9';
-  const TARGET_GAME_VER = '0.3.6d';
+  const MOD_VER = '3.4.10';
+  const TARGET_GAME_VER = '0.3.6h';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
   const FAV_KEY = 'mod:' + MOD_ID + ':favs';
@@ -752,7 +752,8 @@
     addCheck('tt.state()', !!(t && typeof t.state === 'function'), 'OK', true);
     addCheck('tt.game.readCtx()', !!(t && t.game && typeof t.game.readCtx === 'function'), 'OK', true);
     addCheck('TT.core Proxy', !!(t && t.core), t && t.core ? `OK (${Object.keys(t.core).length} module)` : 'Không có TT.core', false);
-    addCheck('tinhKinhMach', !!fn('character/kinh_mach', 'tinhKinhMach'), fn('character/kinh_mach', 'tinhKinhMach') ? 'OK' : 'Thiếu hàm gốc', false);
+    const hasKmFn = !!(fn('character/meridians', 'computeMeridians') || fn('character/kinh_mach', 'tinhKinhMach'));
+    addCheck('computeMeridians', hasKmFn, hasKmFn ? 'OK' : 'Thiếu hàm kinh mạch gốc', false);
     addCheck('character/family', getFamilyModules().length > 0, getFamilyModules().length > 0 ? `OK (${getFamilyModules().length} module · ${FAMILY_PATCH.mode})` : 'Thiếu module gia đình', false);
     const status = errors.length > 0 ? 'error' : 'ok';
     LAST_API_REPORT = { status, gameVer, apiVer, checkedAt: new Date().toLocaleTimeString('vi-VN'), checks, errors, warnings };
@@ -967,7 +968,9 @@
     giftTargetId: null,
     treeSelectedId: null,
     adoptSearch: '',
-    adoptMode: 'con_nuoi'
+    adoptMode: 'con_nuoi',
+    spotMode: 'enemy',
+    spotSearch: ''
   };
 
   function getContext() {
@@ -1907,7 +1910,7 @@
 
   function isMeridianEquippable(id, it) {
     if (!it) return false;
-    const lm = fn('character/kinh_mach', 'laManh');
+    const lm = fn('character/meridians', 'isPiece') || fn('character/kinh_mach', 'laManh');
     if (lm) return !!safe(() => lm(it), false);
     return /cong_phap|phap_khi|tran_ban/.test(String(it.loai || ''));
   }
@@ -1968,11 +1971,13 @@
   }
 
   function runMeridianOptimizerV2(nv, ctx, run, opt) {
-    const K = C('character/kinh_mach');
+    const K = C('character/meridians');
+    const calcKm = K.computeMeridians || fn('character/kinh_mach', 'tinhKinhMach');
+    const validPl = K.validPlacements || fn('character/kinh_mach', 'validPlacements');
     const L = C('character/meridianLoadout');
     const ct = ctx && ctx.content;
-    if (!nv || !nv.kinhMach || !ct || !K.tinhKinhMach || !K.validPlacements) {
-      return { error: 'Không tìm thấy API kinh mạch gốc (tinhKinhMach / validPlacements).' };
+    if (!nv || !nv.kinhMach || !ct || !calcKm || !validPl) {
+      return { error: 'Không tìm thấy API kinh mạch gốc (computeMeridians / validPlacements).' };
     }
 
     const slots = safe(() => L.loadoutsOf(nv), []) || [];
@@ -1990,7 +1995,7 @@
       simBase.kinhMach.activeLoadout = bo;
     }
 
-    const beforeKm = safe(() => K.tinhKinhMach(simBase, ct), null);
+    const beforeKm = safe(() => calcKm(simBase, ct), null);
     const before = extractKmStatsFromGame(beforeKm);
 
     const pinSet = new Set(opt.pin || []);
@@ -2054,13 +2059,13 @@
 
     const ROT = [0, 1, 2, 3];
     for (const id of candidates.slice(0, 45)) {
-      const placements = safe(() => K.validPlacements(sim, ct, id, ROT), []) || [];
+      const placements = safe(() => validPl(sim, ct, id, ROT), []) || [];
       let bestP = null;
-      let bestS = scoreKm(safe(() => K.tinhKinhMach(sim, ct), null));
+      let bestS = scoreKm(safe(() => calcKm(sim, ct), null));
       const isKeep = keepSet.has(id) || keepSet.has(idGoc(id));
       for (const p of placements) {
         sim.kinhMach.manh.push(p);
-        const km = safe(() => K.tinhKinhMach(sim, ct), null);
+        const km = safe(() => calcKm(sim, ct), null);
         sim.kinhMach.manh.pop();
         if (!km || !(km.manh || []).every((m) => m && m.thong)) continue;
         if (!opt.allowClash && !isKeep && (km.diemNghich || 0) > 0) continue;
@@ -2070,7 +2075,7 @@
       if (bestP) sim.kinhMach.manh.push(bestP);
     }
 
-    const afterKm = safe(() => K.tinhKinhMach(sim, ct), null);
+    const afterKm = safe(() => calcKm(sim, ct), null);
     const after = extractKmStatsFromGame(afterKm);
     const plan = sim.kinhMach.manh.map((p) => ({ ...p }));
 
@@ -2090,12 +2095,15 @@
       }
     }
 
-    // Kiểm tra ô trống túi đồ
-    const TD = C('character/tui_do');
+    // Kiểm tra ô trống túi đồ (chuẩn character/bag 0.3.6h + fallback tui_do)
+    const BG = C('character/bag');
+    const bagCapFn = BG.bagCapacity || fn('character/tui_do', 'sucChua');
+    const bagSlotsFn = BG.bagSlots || fn('character/tui_do', 'oTui');
+    const countBagFn = BG.countInBag || fn('character/tui_do', 'soTrongTui');
     let bagShort = 0;
-    if (TD && typeof TD.sucChua === 'function' && typeof TD.oTui === 'function') {
-      const needSlots = removedIds.filter((id) => safe(() => TD.soTrongTui(simBase, id) <= 0, true)).length;
-      const freeSlots = safe(() => TD.sucChua(simBase, ct) - TD.oTui(simBase, ct).length, 99);
+    if (typeof bagCapFn === 'function' && typeof bagSlotsFn === 'function') {
+      const needSlots = removedIds.filter((id) => safe(() => (typeof countBagFn === 'function' ? countBagFn(simBase, id) : getOwnedQty(simBase, id)) <= 0, true)).length;
+      const freeSlots = safe(() => bagCapFn(simBase, ct) - bagSlotsFn(simBase, ct).length, 99);
       bagShort = Math.max(0, needSlots - freeSlots);
     }
 
@@ -2105,7 +2113,8 @@
   function applyMeridianPlan(nv, ctx, plan, bo, isUndo) {
     const g = TT_REF && TT_REF.game;
     const L = C('character/meridianLoadout');
-    const K = C('character/kinh_mach');
+    const K = C('character/meridians');
+    const checkPlace = K.placementProblem || fn('character/kinh_mach', 'kiemTraDat');
     const ct = ctx && ctx.content;
     if (!g || !nv) return false;
 
@@ -2133,7 +2142,7 @@
         if (idx >= 0) {
           if (typeof g.doiManh === 'function') safe(() => g.doiManh(idx, p));
         } else {
-          if (!K.kiemTraDat || !safe(() => K.kiemTraDat(nvLive(), ct, p), 'x')) safe(() => g.datManh(p));
+          if (!checkPlace || !safe(() => checkPlace(nvLive(), ct, p), 'x')) safe(() => g.datManh(p));
         }
       }
       if (bo !== act0 && typeof g.switchLoadout === 'function') safe(() => g.switchLoadout(act0));
@@ -5402,6 +5411,7 @@
     rowSub.className = 'kbvk-row';
     [
       { id: 'events', label: '🗺 Sự Kiện & Đấu Giá' },
+      { id: 'spots', label: '🐾 Bãi Quái & Dược' },
       { id: 'sects', label: '🏯 Tông Môn' },
       { id: 'npc', label: '💞 Đạo Lữ & NPC' }
     ].forEach((s) => {
@@ -5471,6 +5481,93 @@
       body.appendChild(listBox);
       footer.append(note);
       refreshEvents();
+    } else if (UI_STATE.radarSub === 'spots') {
+      const ES = C('world/enemy_spots');
+      const rowMode = document.createElement('div');
+      rowMode.className = 'kbvk-row';
+      [
+        { id: 'enemy', label: '👹 Bãi Yêu Thú / Quái' },
+        { id: 'herb', label: '🌿 Bãi Linh Dược' }
+      ].forEach((m) => {
+        const b = document.createElement('button');
+        b.className = 'kbvk-chip' + (UI_STATE.spotMode === m.id ? ' active' : '');
+        b.textContent = m.label;
+        b.onclick = () => { UI_STATE.spotMode = m.id; renderModal(); };
+        rowMode.appendChild(b);
+      });
+      const inpSp = document.createElement('input');
+      inpSp.type = 'text'; inpSp.className = 'kbvk-input'; inpSp.style.flex = '1';
+      inpSp.placeholder = UI_STATE.spotMode === 'enemy' ? 'Tìm tên yêu thú / kẻ địch...' : 'Tìm tên linh dược / thảo mộc...';
+      inpSp.value = UI_STATE.spotSearch;
+      rowMode.appendChild(inpSp);
+      body.appendChild(rowMode);
+
+      const listBox = document.createElement('div');
+      listBox.className = 'kbvk-list'; listBox.style.maxHeight = '315px';
+      const note = document.createElement('div');
+      note.className = 'kbvk-note';
+
+      function resolveSpotSlot(res) {
+        if (!res) return null;
+        if (typeof res === 'string') return res;
+        if (typeof res === 'object') return res.slot || res.slotId || res.id || (res.place && res.place.slot) || null;
+        return null;
+      }
+
+      function refreshSpots() {
+        listBox.innerHTML = '';
+        const rows = [];
+        if (UI_STATE.spotMode === 'enemy') {
+          const enemiesMap = ctx && ctx.content && ctx.content.enemies;
+          if (enemiesMap) {
+            enemiesMap.forEach((en, id) => {
+              if (!id || !en) return;
+              const ten = String(en.ten || id);
+              if (!matchSearch(UI_STATE.spotSearch, ten, id)) return;
+              const raw = ES && typeof ES.enemySpot === 'function' ? safe(() => ES.enemySpot(ctx, id), null) : null;
+              const slot = resolveSpotSlot(raw) || (ES && typeof ES.nearestHunt === 'function' ? resolveSpotSlot(safe(() => ES.nearestHunt(ctx, id), null)) : null);
+              if (!slot) return;
+              const cg = Number(en.canh_gioi ?? en.canhGioi ?? en.realm ?? 0);
+              rows.push({ id, ten, slot, place: resolvePlaceName(run, ctx, slot), ty: getTravelYears(ctx, slot), meta: REALM_LABELS[cg] || ('CG ' + cg) });
+            });
+          }
+        } else {
+          const itemsMap = ctx && ctx.content && ctx.content.items;
+          if (itemsMap) {
+            itemsMap.forEach((it, id) => {
+              if (!id || !it || (it.loai !== 'linh_duoc' && it.loai !== 'linh_qua')) return;
+              const ten = String(it.ten || id);
+              if (!matchSearch(UI_STATE.spotSearch, ten, id)) return;
+              const raw = ES && typeof ES.herbSpot === 'function' ? safe(() => ES.herbSpot(ctx, id), null) : null;
+              const slot = resolveSpotSlot(raw);
+              if (!slot) return;
+              const pham = Number(it.pham_cap ?? it.pham) || 1;
+              rows.push({ id, ten, slot, place: resolvePlaceName(run, ctx, slot), ty: getTravelYears(ctx, slot), meta: `P${pham} ${GRADE_NAMES[pham] || ''}` });
+            });
+          }
+        }
+        rows.sort((a, b) => (a.ty ?? 1e9) - (b.ty ?? 1e9) || a.ten.localeCompare(b.ten, 'vi'));
+        if (rows.length === 0) {
+          listBox.innerHTML = '<div style="padding:14px;text-align:center;color:#64748b;font-size:12.5px;">Không tìm thấy bãi phù hợp (thử gõ tên ngắn gọn hơn).</div>';
+        } else {
+          rows.slice(0, 80).forEach((r) => {
+            const row = document.createElement('div');
+            row.className = 'kbvk-item';
+            const tyTxt = r.ty !== null ? ` · 🚶 ${fmtYears(r.ty)}` : '';
+            row.innerHTML = `<div><b>${r.ten}</b> <span class="kbvk-item-meta">· ${r.meta} · 📍 ${r.place}${tyTxt}</span></div>`;
+            const btnGo = document.createElement('button');
+            btnGo.className = 'kbvk-add-one'; btnGo.textContent = '📍 Đi tới';
+            btnGo.onclick = () => focusSlotOnGameMap(r.slot, r.place);
+            row.appendChild(btnGo);
+            listBox.appendChild(row);
+          });
+        }
+        note.textContent = `Tìm thấy ${rows.length} điểm gần nhất qua world/enemy_spots (0.3.6h) · Sắp theo thời gian đi ngắn nhất.`;
+      }
+      inpSp.oninput = () => { UI_STATE.spotSearch = inpSp.value; refreshSpots(); };
+      body.appendChild(listBox);
+      footer.append(note);
+      refreshSpots();
     } else if (UI_STATE.radarSub === 'sects') {
       const rowF = document.createElement('div');
       rowF.className = 'kbvk-row';

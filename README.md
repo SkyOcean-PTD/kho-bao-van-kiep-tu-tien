@@ -1,17 +1,25 @@
-# ✦ Kho Bảo Vạn Kiếp · All-in-One (`v3.4.9`)
+# ✦ Kho Bảo Vạn Kiếp · All-in-One (`v3.4.10`)
 
 > *"Nhất niệm phá cảnh nghịch thiên mệnh, cải căn hoán cốt định càn khôn.  
 > Vạn bảo quy tâm, kinh mạch tự thành — tông môn hưng thịnh, gia tộc trường tồn."*
 
 Bản mod tiện ích tổng hợp (All-in-One) dành cho game **Vạn Kiếp Tu Tiên**, hỗ trợ cả **PC** và **Điện thoại**, thiết kế theo kiến trúc bền vững (`TT.core` Proxy + Cầu dao cô lập lỗi từng tab + Tự động cập nhật 1 chạm).
 
-* **Phiên bản hiện tại:** `v3.4.9`
-* **Tương thích game:** `0.3.6d` (API `v1`)
+* **Phiên bản hiện tại:** `v3.4.10`
+* **Tương thích game:** `0.3.6h` (API `v1`)
 * **Phím tắt mặc định:** `F8` (có thể đổi trong tab Hệ Thống hoặc bấm nút nổi góc dưới bên trái)
 
 ---
 
-## ✨ Điểm mới nổi bật trong `v3.4.9`
+## ✨ Điểm mới nổi bật trong `v3.4.10` (Bản vá tương thích `0.3.6h`)
+
+* **Vá triệt để Tự Xếp Kinh Mạch cho Game `0.3.6h`:** Chuyển toàn bộ lõi tính toán sang `character/meridians` (`computeMeridians`, `isPiece`, `placementProblem`, `validPlacements`) và kiểm tra ô trống túi đồ qua `character/bag` (`bagCapacity`, `bagSlots`, `countInBag`), đồng thời giữ fallback an toàn.
+* **Thêm Radar `🐾 Bãi Quái & Dược` gần nhất:** Khai thác module mới `world/enemy_spots` (`enemySpot`, `herbSpot`, `nearestHunt`) trong tab `🧭 Radar & NPC`, tự sắp xếp theo thời gian di chuyển ngắn nhất kèm nút **📍 Đi tới**.
+* **Cập nhật mốc tương thích `0.3.6h`** và giữ sẵn nút **`🔬 Soi Full API`** trong tab `⚙ Hệ Thống`.
+
+---
+
+## ✨ Các tính năng đã ra mắt từ `v3.4.9`
 
 * **Ra mắt tab riêng `🏯 Tông Môn` (3 mục con chuyên sâu):**
   * **🏛 Phát Triển:** Xem nhanh bậc tông, độ phồn thịnh, cấp bậc/công tích, tội lỗi và hạn vắng mặt; thao tác 1 chạm *Max Cấp Bậc & +100k Công Tích*, *Xóa Tội Lỗi & Hạn Vắng Mặt*, *Reset Hồi Chiêu* (bổng lộc, tiến cử, nhiệm vụ), *+20 / Max Phồn Thịnh (100)*, *Thăng Bậc Tông Môn* (`changeTier`) và *Lấp Đầy Ghế Trống* (`fillToGrowth` / `refillSeats`).
@@ -74,11 +82,11 @@ Bản mod tiện ích tổng hợp (All-in-One) dành cho game **Vạn Kiếp Tu
 ## 📥 Cài đặt & Cập nhật
 
 * **Cài mới lần đầu:**
-  1. Tải file `kho-bao-van-kiep-v3.4.9.zip` mới nhất tại mục **Releases**.
+  1. Tải file `kho-bao-van-kiep-v3.4.10.zip` mới nhất tại mục **Releases**.
   2. Mở game **Vạn Kiếp Tu Tiên** → vào mục **Mod** → chọn nạp file `.zip` vừa tải.
   3. Tải lại trang game, bấm phím **`F8`** hoặc nút **`✦ Kho Bảo`** ở góc dưới bên trái để sử dụng.
 * **Cập nhật nhanh trong game (từ v3.1 trở lên):**
-  * Mở mod (`F8`) → sang tab `⚙ Hệ Thống` → bấm `🔄 Kiểm tra bản mới` → `⬇ Cài v3.4.9 ngay`.
+  * Mở mod (`F8`) → sang tab `⚙ Hệ Thống` → bấm `🔄 Kiểm tra bản mới` → `⬇ Cài v3.4.10 ngay`.
 
 ---
 

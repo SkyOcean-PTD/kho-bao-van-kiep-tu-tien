@@ -1,8 +1,8 @@
 {
-  "version": "3.4.9",
-  "gameVersion": "0.3.6d",
+  "version": "3.4.10",
+  "gameVersion": "0.3.6h",
   "apiVersion": 1,
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "Ra mắt tab riêng 🏯 Tông Môn (Phát Triển, Nhân Sự, Ngoại Giao & Chiến Sự) và hoàn thiện trọn bộ 5 nhóm tính năng cho tab 👨‍👩‍👧 Gia Tộc (Kén dâu/rể + Thiệp báo hỷ, Cây gia phả + Nhận con nuôi/đồ đệ, Tặng quà 1 chạm + Đồng bộ cảnh giới, Bản đồ vị trí & Cảnh báo thọ nguyên)."
+  "changelog": "Bản vá tương thích Game 0.3.6h: Vá Tự Xếp Kinh Mạch sang character/meridians & character/bag, và bổ sung Radar 🐾 Bãi Quái & Dược gần nhất (world/enemy_spots)."
 }
