@@ -1,11 +1,11 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.4.7
+version: 3.4.8
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.7:
-  - Nâng cấp Tooltip & Ảnh vật phẩm chuẩn game: Hiển thị trực tiếp ảnh icon thật (.webp) của từng món đồ cả trong danh sách Kho Đồ lẫn bảng nổi khi chỉ chuột; bổ sung đầy đủ Chiêu thức, Tác dụng bế quan, Dược kháng, Bộ đồ, và chi tiết Bí phương (Luyện ra món gì + Ảnh thành phẩm + Nguyên liệu cần + Trạng thái Đã thuộc/Chưa thuộc).
-  - Kế thừa toàn bộ nâng cấp v3.4.6: Bộ lọc con 2 tầng, Sắp xếp "✦ Phù hợp bản thân", Trợ lý 💬 Hỏi Đáp Đồ Offline, Tab 👨‍👩‍👧 Con & Đồ Đệ, và sửa trọn 4 lỗi nhỏ từ v3.4.5.
-entry: main.js
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.8:
+  - Tối ưu giao diện điện thoại (không ảnh hưởng PC): Thanh 7 tab vuốt ngang 1 hàng, danh sách nút xếp 2 tầng dễ bấm, khung modal 94dvh vừa màn hình, kéo nút nổi mượt với touch-action: none, và chạm vào món đồ để xem bảng chi tiết trên cảm ứng.
+  - Tab 👨‍👩‍👧 Gia Tộc mở rộng với 2 mục con: 🎓 Bồi Dưỡng & 💍 Hôn Sự & Hậu Duệ (tìm mối tự động qua pickPartner, chỉ hôn đích danh qua wedNpcs khớp 100% gia phả, và tùy chỉnh tỉ lệ sinh cháu tự nhiên ×1/×2/×3/×5 qua GRANDCHILD_FACTOR).
+  - Sửa 5 lỗi vặt & dọn sạch cảnh báo: Xóa trường lạ "entry" trong mod.yaml (0 lỗi · 0 cảnh báo), sửa lỗi lọc hệ & từ khóa cuối câu trong 💬 Hỏi Đáp Đồ, Việt hóa danh mục Bộ phận Khôi lỗi, reset giới hạn hiển thị khi tìm kiếm, và bổ sung Soi API Tông Môn chuẩn bị cho v3.4.9.

@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.7';
+  const MOD_VER = '3.4.8';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -61,6 +61,7 @@
     linh_qua: 'Linh quả',
     dac_san: 'Đặc sản',
     nhiem_vu: 'Vật nhiệm vụ',
+    puppet_part: 'Bộ phận Khôi lỗi',
     khac: 'Khác'
   };
 
@@ -310,6 +311,60 @@
     }
   }
 
+  const GRANDCHILD_PATCH = {
+    mult: 1,
+    origVal: null,
+    saved: false,
+    lastStatus: 'Mặc định (×1)'
+  };
+
+  function applyGrandchildFactor(mult) {
+    const m = Math.max(1, Number(mult) || 1);
+    const BF = TT_REF && TT_REF.core && TT_REF.core['balance/family'];
+    if (!BF || !('GRANDCHILD_FACTOR' in BF)) {
+      GRANDCHILD_PATCH.mult = m;
+      GRANDCHILD_PATCH.lastStatus = 'Không tìm thấy GRANDCHILD_FACTOR';
+      return false;
+    }
+    try {
+      if (!GRANDCHILD_PATCH.saved) {
+        GRANDCHILD_PATCH.origVal = deepClone(BF.GRANDCHILD_FACTOR);
+        if (GRANDCHILD_PATCH.origVal === null) GRANDCHILD_PATCH.origVal = BF.GRANDCHILD_FACTOR;
+        GRANDCHILD_PATCH.saved = true;
+      }
+      const orig = GRANDCHILD_PATCH.origVal;
+      const scaleVal = (v) => {
+        if (typeof v === 'number') return m === 1 ? v : Math.min(5, Math.round(v * m * 1000) / 1000);
+        if (Array.isArray(v)) return v.map((x) => (typeof x === 'number' ? (m === 1 ? x : Math.min(5, Math.round(x * m * 1000) / 1000)) : x));
+        if (v && typeof v === 'object') {
+          const o = {};
+          Object.keys(v).forEach((k) => { o[k] = typeof v[k] === 'number' ? (m === 1 ? v[k] : Math.min(5, Math.round(v[k] * m * 1000) / 1000)) : v[k]; });
+          return o;
+        }
+        return v;
+      };
+      const nextVal = m === 1 ? deepClone(orig) : scaleVal(orig);
+      const setters = BF.familyBalanceSetters;
+      let ok = false;
+      if (setters && typeof setters.GRANDCHILD_FACTOR === 'function') {
+        setters.GRANDCHILD_FACTOR(nextVal);
+        ok = true;
+      } else if (Array.isArray(BF.GRANDCHILD_FACTOR) && Array.isArray(nextVal)) {
+        for (let i = 0; i < nextVal.length; i++) BF.GRANDCHILD_FACTOR[i] = nextVal[i];
+        ok = true;
+      } else {
+        try { BF.GRANDCHILD_FACTOR = nextVal; ok = true; } catch (_) {}
+      }
+      GRANDCHILD_PATCH.mult = m;
+      GRANDCHILD_PATCH.lastStatus = ok ? (m === 1 ? 'Mặc định (×1)' : `Đang nhân ×${m} (Gốc: ${JSON.stringify(orig)} → ${JSON.stringify(BF.GRANDCHILD_FACTOR)})`) : 'Không ghi được GRANDCHILD_FACTOR';
+      return ok;
+    } catch (e) {
+      logSysError('applyGrandchildFactor', e);
+      GRANDCHILD_PATCH.lastStatus = 'Lỗi: ' + (e.message || e);
+      return false;
+    }
+  }
+
   function clearCooldownFieldsOnObj(obj, depth) {
     if (!obj || typeof obj !== 'object' || (depth || 0) > 2) return 0;
     let cleared = 0;
@@ -449,6 +504,29 @@
         const blkObj = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pn), 'err') : 'N/A';
         lines.push(`Đạo lữ mẫu (${pid} · danhPhan=${pn.danhPhan} · tuổi=${age ?? '?'} · namSinh=${pn.namSinh}): conceiveChance=${ch} | block(id)=${JSON.stringify(blkId)} | block(obj)=${JSON.stringify(blkObj)}`);
       }
+    }
+    if (BF && 'GRANDCHILD_FACTOR' in BF) {
+      lines.push(`GRANDCHILD_FACTOR: ${JSON.stringify(BF.GRANDCHILD_FACTOR)} (${GRANDCHILD_PATCH.lastStatus})`);
+    }
+    lines.push('\n=== SOI API TÔNG MÔN (CHUẨN BỊ v3.4.9) ===');
+    if (run && run.tongMon) {
+      lines.push('run.tongMon keys: ' + Object.keys(run.tongMon).join(', '));
+      const tmSample = Object.assign({}, run.tongMon);
+      if (tmSample.storage) tmSample.storage = `{${Object.keys(tmSample.storage).length} items}`;
+      lines.push('run.tongMon sample: ' + JSON.stringify(tmSample).slice(0, 600));
+    } else {
+      lines.push('run.tongMon: chưa vào tông môn');
+    }
+    if (run && run.factionLive) {
+      const fKeys = Object.keys(run.factionLive);
+      lines.push(`run.factionLive (${fKeys.length} tông) mẫu: ` + JSON.stringify(run.factionLive[fKeys[0]] || {}).slice(0, 400));
+    }
+    if (TT_REF && TT_REF.core) {
+      Object.keys(TT_REF.core).forEach((k) => {
+        if (/sect|faction|tong|mon|leader|attendant|war|estate|haven|hall|treasury/i.test(k)) {
+          lines.push(`core['${k}']: ${Object.keys(TT_REF.core[k] || {}).join(', ')}`);
+        }
+      });
     }
     return lines.join('\n');
   }
@@ -610,10 +688,11 @@
         autoCheck: parsed.autoCheck !== false,
         lastCheck: Number(parsed.lastCheck) || 0,
         hotkey: typeof parsed.hotkey === 'string' ? parsed.hotkey : 'F8',
-        conceiveBoost: !!parsed.conceiveBoost
+        conceiveBoost: !!parsed.conceiveBoost,
+        grandchildMult: Number(parsed.grandchildMult) || 1
       };
     } catch (_) {
-      return { updateUrl: DEFAULT_UPDATE_URL, autoCheck: true, lastCheck: 0, hotkey: 'F8', conceiveBoost: false };
+      return { updateUrl: DEFAULT_UPDATE_URL, autoCheck: true, lastCheck: 0, hotkey: 'F8', conceiveBoost: false, grandchildMult: 1 };
     }
   }
   function saveSysCfg(cfg) { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (_) {} }
@@ -848,9 +927,13 @@
     itemOwnedOnly: false,
     itemFavOnly: false,
     famLimit: 100,
+    kinSub: 'nurture',
     kinFilter: 'all',
     kinSearch: '',
     kinLimit: 80,
+    matchTargetId: null,
+    matchCandidate: null,
+    matchSearch: '',
     chatMessages: [],
     cleanMinGrade: 1,
     cleanMaxGrade: 2,
@@ -965,10 +1048,10 @@
       { id: 'ho_tro', label: 'Hỗ trợ / Tụ linh', test: (it, txt) => (it && it.bi_dong && (it.bi_dong.toc_do || it.bi_dong.dot_pha || it.bi_dong.khang_tam_ma || it.bi_dong.chi_so)) || /tu linh|bo doan|ngoc|chau|kinh|lo|den/.test(txt) }
     ],
     don_phuong: [
-      { id: 'dan_phuong', label: 'Đan phương', test: (it, txt) => /dan phuong|dan/.test(txt) },
+      { id: 'dan_phuong', label: 'Đan phương', test: (it, txt) => /dan phuong|\bdan\b/.test(txt) },
       { id: 'do_phuong', label: 'Đồ phương luyện bảo', test: (it, txt) => /do phuong|luyen bao|kiem|giap|khi/.test(txt) },
-      { id: 'phu_phuong', label: 'Phù phương', test: (it, txt) => /phu phuong|phu/.test(txt) },
-      { id: 'tran_do', label: 'Trận đồ', test: (it, txt) => /tran do|tran/.test(txt) }
+      { id: 'phu_phuong', label: 'Phù phương', test: (it, txt) => /phu phuong|\bphu\b/.test(txt) },
+      { id: 'tran_do', label: 'Trận đồ', test: (it, txt) => /tran do|\btran\b/.test(txt) }
     ],
     phu_luc: [
       { id: 'khong_che', label: 'Khống chế / Bắt thú', test: (it, txt) => (it && it.tran && it.tran.chieu && (it.tran.chieu.dang === 'khong_che' || it.tran.chieu.bat)) || /khong che|bat|thu thu|phong/.test(txt) },
@@ -1168,7 +1251,12 @@
 
   function hideItemTooltip() {
     const tip = document.getElementById('kbvk-tooltip');
-    if (tip) tip.style.display = 'none';
+    if (tip) {
+      tip.style.display = 'none';
+      tip.classList.remove('touch-mode');
+    }
+    const bg = document.getElementById('kbvk-tt-backdrop');
+    if (bg) bg.remove();
   }
 
   function formatSkillLine(ch, prefix) {
@@ -1297,8 +1385,8 @@
     if (cat === 'don_phuong' && it.day && ctx && ctx.content && ctx.content.donPhuong) {
       const rec = safe(() => ctx.content.donPhuong.get(it.day), null);
       const learned = Array.isArray(nv && nv.donPhuong) && nv.donPhuong.includes(it.day);
-      const nghềMap = { luyen_dan: 'Luyện đan', luyen_bao: 'Luyện bảo', che_phu: 'Chế phù', tran_phap: 'Trận pháp' };
-      const ngheLbl = rec && rec.nghe ? (nghềMap[rec.nghe] || rec.nghe) : 'Luyện chế';
+      const ngheMap = { luyen_dan: 'Luyện đan', luyen_bao: 'Luyện bảo', che_phu: 'Chế phù', tran_phap: 'Trận pháp' };
+      const ngheLbl = rec && rec.nghe ? (ngheMap[rec.nghe] || rec.nghe) : 'Luyện chế';
       const outId = rec && (rec.ra || rec.ket_qua || rec.ketQua || rec.item || rec.san_pham);
       const outIt = outId && ctx.content.items ? ctx.content.items.get(idGoc(outId)) : null;
       let outBlock = '';
@@ -1375,19 +1463,48 @@
     `;
   }
 
+  function showTouchTooltip(entry, nv, ctx) {
+    hideItemTooltip();
+    const bg = document.createElement('div');
+    bg.id = 'kbvk-tt-backdrop';
+    bg.onclick = hideItemTooltip;
+    document.body.appendChild(bg);
+
+    const tip = ensureTooltipEl();
+    tip.classList.add('touch-mode');
+    tip.innerHTML = '<button class="kbvk-tt-close" aria-label="Đóng">✕</button>' + buildItemTooltipHtml(entry, nv, ctx || getContext().ctx);
+    wireTooltipImages(tip);
+    const btnX = tip.querySelector('.kbvk-tt-close');
+    if (btnX) btnX.onclick = (ev) => { ev.stopPropagation(); hideItemTooltip(); };
+    tip.style.left = '';
+    tip.style.top = '';
+    tip.style.display = 'block';
+  }
+
   function bindItemTooltip(el, entry, nv, ctx) {
+    const isTouchEnv = () => window.matchMedia('(hover: none)').matches || window.innerWidth <= 680;
     el.addEventListener('mouseenter', (e) => {
+      if (isTouchEnv()) return;
       const tip = ensureTooltipEl();
+      tip.classList.remove('touch-mode');
       tip.innerHTML = buildItemTooltipHtml(entry, nv, ctx || getContext().ctx);
       wireTooltipImages(tip);
       tip.style.display = 'block';
       moveTooltip(e, tip);
     });
     el.addEventListener('mousemove', (e) => {
+      if (isTouchEnv()) return;
       const tip = document.getElementById('kbvk-tooltip');
-      if (tip && tip.style.display === 'block') moveTooltip(e, tip);
+      if (tip && tip.style.display === 'block' && !tip.classList.contains('touch-mode')) moveTooltip(e, tip);
     });
-    el.addEventListener('mouseleave', hideItemTooltip);
+    el.addEventListener('mouseleave', () => {
+      if (!isTouchEnv()) hideItemTooltip();
+    });
+    el.addEventListener('click', (e) => {
+      if (!isTouchEnv()) return;
+      e.stopPropagation();
+      showTouchTooltip(entry, nv, ctx);
+    });
   }
 
   function moveTooltip(e, tip) {
@@ -1482,16 +1599,16 @@
 
     // 3. Lọc tổng hợp theo ý định (loại, hệ, phẩm, công dụng, hợp linh căn)
     let wantType = null;
-    if (/dan duoc|dan|thuoc/.test(q)) wantType = 'dan_duoc';
+    if (/dan duoc|\bdan\b|thuoc/.test(q)) wantType = 'dan_duoc';
     else if (/cong phap|tam phap|kiem quyet/.test(q)) wantType = 'cong_phap';
     else if (/phap khi|phap bao|vu khi|giap/.test(q)) wantType = 'phap_khi';
-    else if (/phu luc|phu/.test(q)) wantType = 'phu_luc';
+    else if (/phu luc|\bphu\b/.test(q)) wantType = 'phu_luc';
     else if (/don phuong|bi phuong|dan phuong/.test(q)) wantType = 'don_phuong';
 
     let wantElem = null;
     for (const el of ELEMENTS) {
       if (el.id === 'all' || el.id === 'vo_sac') continue;
-      if (new RegExp('\b' + normText(el.label) + '\b').test(q)) { wantElem = el.id; break; }
+      if (new RegExp('\\b' + normText(el.label) + '\\b').test(q)) { wantElem = el.id; break; }
     }
     const wantFit = /hop linh can|phu hop|hop ban than|cua minh/.test(q);
     const wantTho = /tho nguyen|tuoi tho|tang tho/.test(q);
@@ -2186,7 +2303,7 @@
         background: rgba(15, 23, 42, 0.86);
         backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         color: #e0f2fe; font-weight: 700; font-size: 12px; letter-spacing: 0.2px;
-        cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.42);
+        cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 4px 14px rgba(0,0,0,0.42);
         transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
         font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       }
@@ -2276,6 +2393,30 @@
       .kbvk-msg { padding: 7px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.45; max-width: 95%; }
       .kbvk-msg.user { align-self: flex-end; background: #0369a1; color: #fff; }
       .kbvk-msg.bot { align-self: flex-start; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; width: 100%; }
+      #kbvk-tt-backdrop { position: fixed; inset: 0; z-index: 100004; background: rgba(2, 6, 23, 0.55); }
+      #kbvk-tooltip.touch-mode { pointer-events: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, 92vw); max-height: 82dvh; overflow-y: auto; padding-top: 14px; }
+      .kbvk-tt-close { position: sticky; float: right; top: 0; margin: -6px -4px 4px 6px; background: #1e293b; color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; z-index: 2; }
+      @media (max-width: 680px) {
+        #kbvk-modal { width: 98vw; max-height: 94dvh; border-radius: 10px; }
+        .kbvk-header { padding: 9px 12px; }
+        .kbvk-title { font-size: 13.5px; }
+        .kbvk-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 7px 10px 0; gap: 4px; }
+        .kbvk-tabs::-webkit-scrollbar { display: none; }
+        .kbvk-tab { flex: 0 0 auto; min-width: auto; white-space: nowrap; padding: 7px 11px; font-size: 12px; }
+        .kbvk-body { padding: 10px 11px; gap: 8px; }
+        .kbvk-label { min-width: auto; font-size: 11.5px; }
+        .kbvk-chips { max-height: 76px; }
+        .kbvk-chip { padding: 5px 10px; font-size: 11.5px; }
+        .kbvk-item { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; }
+        .kbvk-item-actions { flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+        .kbvk-item-desc { max-width: 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .kbvk-add-one, .kbvk-qbtn, .kbvk-btn-del { padding: 6px 10px; font-size: 12px; }
+        .kbvk-km-grid, .kbvk-grid { grid-template-columns: 1fr; }
+        .kbvk-list { max-height: 36dvh; }
+        .kbvk-footer { flex-direction: column; align-items: stretch; gap: 6px; padding: 9px 12px; }
+        .kbvk-btn-primary { width: 100%; padding: 9px 12px; }
+        .kbvk-banner { flex-direction: column; align-items: stretch; gap: 7px; }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -2333,7 +2474,7 @@
       { id: 'familiars', label: '🐾 Linh Thú' },
       { id: 'stats', label: '⚡ Nhân Vật' },
       { id: 'kinh_mach', label: '🌀 Kinh Mạch' },
-      { id: 'kin_disciple', label: '👨‍👩‍👧 Con & Đồ Đệ' },
+      { id: 'kin_disciple', label: '👨‍👩‍👧 Gia Tộc' },
       { id: 'radar_npc', label: '🧭 Radar & NPC' },
       { id: 'system', label: '⚙ Hệ Thống' }
     ].forEach((t) => {
@@ -2375,7 +2516,7 @@
     if (TAB_BROKEN[UI_STATE.tab]) {
       const ban = document.createElement('div');
       ban.className = 'kbvk-banner err';
-      ban.innerHTML = `<div><b>🔒 Tab này đang tạm khóa do gặp lỗi:</b> ${TAB_BROKEN[UI_STATE.tab]}<br>5 tab còn lại vẫn hoạt động bình thường.</div>`;
+      ban.innerHTML = `<div><b>🔒 Tab này đang tạm khóa do gặp lỗi:</b> ${TAB_BROKEN[UI_STATE.tab]}<br>Các tab còn lại vẫn hoạt động bình thường.</div>`;
       const bRetry = document.createElement('button');
       bRetry.className = 'kbvk-add-one'; bRetry.textContent = 'Thử mở lại';
       bRetry.onclick = () => { delete TAB_BROKEN[UI_STATE.tab]; renderModal(); };
@@ -2698,7 +2839,7 @@
 
       const btnReset = document.createElement('button');
       btnReset.className = 'kbvk-qbtn'; btnReset.textContent = '↺ Reset';
-      btnReset.onclick = () => { UI_STATE.itemElems = new Set(['all']); UI_STATE.minGrade = 1; UI_STATE.maxGrade = 8; UI_STATE.itemType = 'all'; UI_STATE.itemSearch = ''; UI_STATE.itemOwnedOnly = false; UI_STATE.itemFavOnly = false; renderModal(); };
+      btnReset.onclick = () => { UI_STATE.itemElems = new Set(['all']); UI_STATE.minGrade = 1; UI_STATE.maxGrade = 8; UI_STATE.itemType = 'all'; UI_STATE.itemSearch = ''; UI_STATE.itemOwnedOnly = false; UI_STATE.itemFavOnly = false; UI_STATE.itemLimit = 120; renderModal(); };
       rowFilter.append(selMin, selMax, selType, btnReset);
       body.appendChild(rowFilter);
 
@@ -3191,7 +3332,7 @@
           renderModal();
         };
       }
-      inpSearch.oninput = () => { UI_STATE.famSearch = inpSearch.value; refreshFamList(); };
+      inpSearch.oninput = () => { UI_STATE.famSearch = inpSearch.value; UI_STATE.famLimit = 100; refreshFamList(); };
       body.appendChild(listBox);
       footer.append(countNote, btnAddAll);
       refreshFamList();
@@ -3260,7 +3401,7 @@
     btnClearScars.className = 'kbvk-qbtn';
     btnClearScars.textContent = '🩹 Xóa sẹo đột phá & chữa ô tổn';
     btnClearScars.onclick = () => {
-      saveUndoSnapshot(nv, meta, 'Xóa sẹo đột phá');
+      saveUndoSnapshot(nv, meta, 'Xóa sẹo đột phá', run);
       let sc = 0, healed = 0;
       if (run && run.flags) {
         Object.keys(run.flags).forEach((k) => { if (k.startsWith('dot_pha_that_bai.')) { delete run.flags[k]; sc++; } });
@@ -3773,12 +3914,326 @@
     footer.prepend(note);
   }
 
-  // ==================== TAB 5: CON CÁI, ĐỒ ĐỆ & ĐẠO LỮ (v3.4.6) ====================
+  // ==================== TAB 5: GIA TỘC (BỒI DƯỠNG + HÔN SỰ & HẬU DUỆ · v3.4.8) ====================
+  function getNpcSpouseInfo(ctx, run, npcId, npcObj) {
+    const NB = C('character/npc_bonds');
+    const npcMap = (run && run.npc) || {};
+    if (NB && typeof NB.bondsOf === 'function') {
+      const bonds = safe(() => NB.bondsOf(ctx, npcId), null) || safe(() => NB.bondsOf(ctx, npcObj), null);
+      if (Array.isArray(bonds)) {
+        const sp = bonds.find((b) => b && /dao_lu|consort|spouse|vo|chong|mate|wed/i.test(String(b.kind || b.loai || b.type || '')));
+        if (sp) {
+          const otherId = sp.other || sp.to || sp.id || sp.npcId;
+          const other = otherId && npcMap[otherId];
+          return { married: true, partnerId: otherId, partnerName: (other && (other.ten || other.name)) || (otherId ? resolveNpcName(run, ctx, otherId) : 'Đã kết duyên') };
+        }
+      }
+    }
+    if (NB && typeof NB.hasConsort === 'function') {
+      const hc = safe(() => NB.hasConsort(ctx, npcObj), false) || safe(() => NB.hasConsort(ctx, npcId), false);
+      if (hc) return { married: true, partnerId: null, partnerName: 'Đã có bạn đời' };
+    }
+    if (npcObj && (npcObj.consort || npcObj.spouse || npcObj.daoLu)) {
+      const pid = npcObj.consort || npcObj.spouse || npcObj.daoLu;
+      return { married: true, partnerId: pid, partnerName: resolveNpcName(run, ctx, pid) };
+    }
+    return { married: false, partnerId: null, partnerName: '' };
+  }
+
+  function findCandidatePartner(ctx, run, childId, childObj) {
+    const NB = C('character/npc_bonds');
+    const npcMap = (run && run.npc) || {};
+    if (NB && typeof NB.pickPartner === 'function') {
+      const p1 = safe(() => NB.pickPartner(ctx, childObj), null) || safe(() => NB.pickPartner(ctx, childId), null);
+      if (p1) {
+        const pid = typeof p1 === 'string' ? p1 : (p1.id || Object.keys(npcMap).find((k) => npcMap[k] === p1));
+        const pobj = typeof p1 === 'object' ? p1 : (pid && npcMap[pid]);
+        if (pid && pobj && pid !== childId) return { id: pid, n: pobj };
+      }
+    }
+    // Fallback an toàn: tìm NPC còn sống, chưa có bạn đời, đủ tuổi, không phải thân nhân trực hệ
+    const cAge = getNpcAge(run, childObj) ?? 20;
+    const cCg = Number(childObj.canhGioi) || 0;
+    const pool = [];
+    Object.keys(npcMap).forEach((id) => {
+      if (id === childId) return;
+      const n = npcMap[id];
+      if (!n || n.song === false) return;
+      if (['dao_lu', 'concubine', 'con', 'chau', 'father', 'mother'].includes(n.danhPhan)) return;
+      if (childObj.gioiTinh && n.gioiTinh && childObj.gioiTinh === n.gioiTinh) return;
+      const age = getNpcAge(run, n);
+      if (age !== null && age < 16) return;
+      if (getNpcSpouseInfo(ctx, run, id, n).married) return;
+      if (NB && typeof NB.canMarry === 'function') {
+        const ok = safe(() => NB.canMarry(ctx, childObj, n), true);
+        if (ok === false) return;
+      }
+      const cgDiff = Math.abs((Number(n.canhGioi) || 0) - cCg);
+      const ageDiff = age !== null ? Math.abs(age - cAge) : 10;
+      pool.push({ id, n, score: 100 - cgDiff * 20 - Math.min(50, ageDiff) + (n.linhCan && n.linhCan.pham === 'thien' ? 30 : 0) });
+    });
+    pool.sort((a, b) => b.score - a.score);
+    return pool.length ? pool[Math.floor(Math.random() * Math.min(5, pool.length))] : null;
+  }
+
+  function wedTwoNpcs(ctx, run, idA, objA, idB, objB) {
+    const NB = C('character/npc_bonds');
+    if (!NB) return { ok: false, msg: 'Không tìm thấy module character/npc_bonds.' };
+    if (typeof NB.wedNpcs === 'function') {
+      let ok = false;
+      try {
+        const r = NB.wedNpcs(ctx, idA, idB);
+        if (r !== false && typeof r !== 'string') ok = true;
+      } catch (_) {}
+      if (!ok) {
+        try {
+          const r2 = NB.wedNpcs(ctx, objA, objB);
+          if (r2 !== false && typeof r2 !== 'string') ok = true;
+        } catch (_) {}
+      }
+      if (ok || getNpcSpouseInfo(ctx, run, idA, objA).married) {
+        return { ok: true, msg: `💍 Đã tác hợp thành công ${objA.ten || idA} & ${objB.ten || idB}!` };
+      }
+    }
+    if (typeof NB.setNpcBond === 'function') {
+      try {
+        NB.setNpcBond(ctx, idA, idB, 'dao_lu');
+        return { ok: true, msg: `💍 Đã kết duyên ${objA.ten || idA} & ${objB.ten || idB}!` };
+      } catch (_) {}
+    }
+    return { ok: false, msg: 'Không thể tác hợp cặp này (có thể vi phạm điều kiện hôn nhân của game).' };
+  }
+
   function renderTabKinDisciple(body, footer, ctx, run, nv, meta) {
     const npcMap = (run && run.npc && typeof run.npc === 'object') ? run.npc : {};
     const locFn = fn('character/npc_place', 'npcLocation');
     const KIN_ROLES = new Set(['con', 'chau', 'de_tu', 'dao_lu', 'concubine']);
 
+    const rowSub = document.createElement('div');
+    rowSub.className = 'kbvk-row';
+    [
+      { id: 'nurture', label: '🎓 Bồi Dưỡng' },
+      { id: 'marriage', label: '💍 Hôn Sự & Hậu Duệ' }
+    ].forEach((s) => {
+      const b = document.createElement('button');
+      b.className = 'kbvk-chip' + (UI_STATE.kinSub === s.id ? ' active' : '');
+      b.textContent = s.label;
+      b.onclick = () => { UI_STATE.kinSub = s.id; UI_STATE.matchTargetId = null; UI_STATE.matchCandidate = null; renderModal(); };
+      rowSub.appendChild(b);
+    });
+    body.appendChild(rowSub);
+
+    function isAdoptedChild(n) {
+      return n.danhPhan === 'con' && (n.conNuoi || n.adopted || n.isAdopted || n.kieuCon === 'nuoi');
+    }
+
+    function roleLabel(n) {
+      if (n.danhPhan === 'con') return isAdoptedChild(n) ? 'Con nuôi' : 'Con ruột';
+      if (n.danhPhan === 'chau') return 'Cháu';
+      if (n.danhPhan === 'de_tu') return 'Đồ đệ';
+      if (n.danhPhan === 'dao_lu') return 'Đạo lữ';
+      if (n.danhPhan === 'concubine') return 'Thiếp';
+      return n.danhPhan || '';
+    }
+
+    if (UI_STATE.kinSub === 'marriage') {
+      const cfg = loadSysCfg();
+      const curMult = Number(cfg.grandchildMult) || 1;
+      const gcBan = document.createElement('div');
+      gcBan.className = 'kbvk-banner ' + (curMult > 1 ? 'ok' : 'warn');
+      gcBan.innerHTML = `<div><b>🌱 Tỉ lệ sinh cháu tự nhiên (GRANDCHILD_FACTOR):</b> ${GRANDCHILD_PATCH.lastStatus}<br><span style="opacity:0.85;">Con cái sau khi kết duyên sẽ tự sinh cháu qua từng năm đúng cây gia phả.</span></div>`;
+      const gcBtns = document.createElement('div');
+      gcBtns.style.cssText = 'display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;';
+      [1, 2, 3, 5].forEach((m) => {
+        const b = document.createElement('button');
+        b.className = 'kbvk-chip' + (curMult === m ? ' active' : '');
+        b.textContent = m === 1 ? '×1 (Gốc)' : '×' + m;
+        b.onclick = () => {
+          cfg.grandchildMult = m;
+          saveSysCfg(cfg);
+          applyGrandchildFactor(m);
+          showToast(m === 1 ? '🌱 Đã đưa tỉ lệ sinh cháu về mặc định (×1).' : `🌱 Đã tăng tỉ lệ sinh cháu lên ×${m}!`);
+          renderModal();
+        };
+        gcBtns.appendChild(b);
+      });
+      gcBan.appendChild(gcBtns);
+      body.appendChild(gcBan);
+
+      // Lọc con & cháu còn sống
+      const heirs = [];
+      Object.keys(npcMap).forEach((id) => {
+        const n = npcMap[id];
+        if (!n || n.song === false) return;
+        if (n.danhPhan !== 'con' && n.danhPhan !== 'chau') return;
+        const ten = String(n.ten || n.name || id);
+        const age = getNpcAge(run, n);
+        const sp = getNpcSpouseInfo(ctx, run, id, n);
+        heirs.push({ id, n, ten, age, cg: Number(n.canhGioi) || 0, sp });
+      });
+      heirs.sort((a, b) => (a.sp.married - b.sp.married) || (b.cg - a.cg) || a.ten.localeCompare(b.ten, 'vi'));
+
+      // Khung xem trước mối hoặc chỉ hôn đích danh (nếu đang chọn 1 người con)
+      if (UI_STATE.matchTargetId && npcMap[UI_STATE.matchTargetId]) {
+        const tId = UI_STATE.matchTargetId;
+        const tObj = npcMap[tId];
+        const tName = tObj.ten || tId;
+        const matchBox = document.createElement('div');
+        matchBox.className = 'kbvk-card';
+        matchBox.style.borderColor = '#f472b6';
+
+        if (UI_STATE.matchCandidate && UI_STATE.matchCandidate.n) {
+          const cand = UI_STATE.matchCandidate;
+          const cAge = getNpcAge(run, cand.n);
+          const cCg = REALM_LABELS[Number(cand.n.canhGioi) || 0] || ('CG ' + cand.n.canhGioi);
+          const cLc = cand.n.linhCan && Array.isArray(cand.n.linhCan.he) ? `${cand.n.linhCan.pham || ''} (${cand.n.linhCan.he.join('/')})` : 'Chưa rõ';
+          matchBox.innerHTML = `<div style="font-size:12.5px;color:#f9a8d4;font-weight:700;">🎲 Gợi ý mối cho ${tName}:</div>`
+            + `<div style="font-size:12.5px;"><b>${cand.n.ten || cand.id}</b> · ${cCg}${cAge !== null ? ' · ' + cAge + 't' : ''} · Linh căn: ${cLc}</div>`;
+          const actRow = document.createElement('div');
+          actRow.className = 'kbvk-row';
+          const btnWed = document.createElement('button');
+          btnWed.className = 'kbvk-add-one'; btnWed.style.background = '#be185d'; btnWed.textContent = '💍 Tác hợp cặp này';
+          btnWed.onclick = () => {
+            const res = wedTwoNpcs(ctx, run, tId, tObj, cand.id, cand.n);
+            showToast(res.msg);
+            if (res.ok) { UI_STATE.matchTargetId = null; UI_STATE.matchCandidate = null; }
+            renderModal();
+          };
+          const btnNext = document.createElement('button');
+          btnNext.className = 'kbvk-qbtn'; btnNext.textContent = '🔄 Tìm người khác';
+          btnNext.onclick = () => {
+            UI_STATE.matchCandidate = findCandidatePartner(ctx, run, tId, tObj);
+            if (!UI_STATE.matchCandidate) showToast('Không tìm thấy thêm ứng viên phù hợp.');
+            renderModal();
+          };
+          const btnCancel = document.createElement('button');
+          btnCancel.className = 'kbvk-qbtn'; btnCancel.textContent = 'Đóng';
+          btnCancel.onclick = () => { UI_STATE.matchTargetId = null; UI_STATE.matchCandidate = null; renderModal(); };
+          actRow.append(btnWed, btnNext, btnCancel);
+          matchBox.appendChild(actRow);
+        } else {
+          // Chế độ chỉ hôn đích danh
+          const topR = document.createElement('div');
+          topR.className = 'kbvk-row';
+          topR.innerHTML = `<b style="font-size:12.5px;color:#f9a8d4;">💌 Chỉ hôn cho ${tName}:</b>`;
+          const inpMS = document.createElement('input');
+          inpMS.type = 'text'; inpMS.className = 'kbvk-input'; inpMS.style.flex = '1';
+          inpMS.placeholder = 'Tìm tên NPC độc thân để tác hợp...';
+          inpMS.value = UI_STATE.matchSearch;
+          const btnCloseM = document.createElement('button');
+          btnCloseM.className = 'kbvk-qbtn'; btnCloseM.textContent = 'Đóng';
+          btnCloseM.onclick = () => { UI_STATE.matchTargetId = null; renderModal(); };
+          topR.append(inpMS, btnCloseM);
+          matchBox.appendChild(topR);
+
+          const candList = document.createElement('div');
+          candList.className = 'kbvk-list'; candList.style.maxHeight = '150px';
+          function refreshManualCands() {
+            candList.innerHTML = '';
+            const arr = [];
+            Object.keys(npcMap).forEach((id) => {
+              if (id === tId) return;
+              const n = npcMap[id];
+              if (!n || n.song === false) return;
+              if (['dao_lu', 'concubine', 'con', 'chau', 'father', 'mother'].includes(n.danhPhan)) return;
+              const age = getNpcAge(run, n);
+              if (age !== null && age < 16) return;
+              if (getNpcSpouseInfo(ctx, run, id, n).married) return;
+              const ten = String(n.ten || n.name || id);
+              if (!matchSearch(UI_STATE.matchSearch, ten, id)) return;
+              arr.push({ id, n, ten, age, cg: Number(n.canhGioi) || 0 });
+            });
+            arr.sort((a, b) => (b.cg - a.cg) || a.ten.localeCompare(b.ten, 'vi'));
+            if (arr.length === 0) {
+              candList.innerHTML = '<div style="padding:10px;text-align:center;color:#64748b;font-size:12px;">Không tìm thấy NPC độc thân nào khớp.</div>';
+            } else {
+              arr.slice(0, 40).forEach((c) => {
+                const r = document.createElement('div');
+                r.className = 'kbvk-item';
+                r.innerHTML = `<div><b>${c.ten}</b> <span class="kbvk-item-meta">· ${REALM_LABELS[c.cg] || ('CG ' + c.cg)}${c.age !== null ? ' · ' + c.age + 't' : ''}</span></div>`;
+                const bW = document.createElement('button');
+                bW.className = 'kbvk-add-one'; bW.style.background = '#be185d'; bW.textContent = '💍 Tác hợp';
+                bW.onclick = () => {
+                  const res = wedTwoNpcs(ctx, run, tId, tObj, c.id, c.n);
+                  showToast(res.msg);
+                  if (res.ok) UI_STATE.matchTargetId = null;
+                  renderModal();
+                };
+                r.appendChild(bW);
+                candList.appendChild(r);
+              });
+            }
+          }
+          inpMS.oninput = () => { UI_STATE.matchSearch = inpMS.value; refreshManualCands(); };
+          refreshManualCands();
+          matchBox.appendChild(candList);
+        }
+        body.appendChild(matchBox);
+      }
+
+      const listBox = document.createElement('div');
+      listBox.className = 'kbvk-list'; listBox.style.maxHeight = '280px';
+      if (heirs.length === 0) {
+        listBox.innerHTML = '<div style="padding:16px;text-align:center;color:#64748b;font-size:12.5px;">Chưa có con cái hoặc cháu nào còn sống.</div>';
+      } else {
+        heirs.forEach((h) => {
+          const row = document.createElement('div');
+          row.className = 'kbvk-item';
+          const rName = REALM_LABELS[h.cg] || ('CG ' + h.cg);
+          const ageTxt = h.age !== null ? ` · ${h.age}t` : '';
+          const spBadge = h.sp.married
+            ? `<span style="color:#4ade80">💍 Đã kết duyên (${h.sp.partnerName})</span>`
+            : `<span style="color:#fbbf24">🕊 Độc thân</span>`;
+          const left = document.createElement('div');
+          left.innerHTML = `<div><b>${h.ten}</b> <span style="color:#38bdf8">[${roleLabel(h.n)}]</span> <span class="kbvk-item-meta">· ${rName}${ageTxt}</span></div>`
+            + `<div class="kbvk-item-desc">${spBadge}</div>`;
+
+          const acts = document.createElement('div');
+          acts.className = 'kbvk-item-actions';
+          if (!h.sp.married) {
+            const tooYoung = h.age !== null && h.age < 16;
+            const btnAuto = document.createElement('button');
+            btnAuto.className = 'kbvk-add-one'; btnAuto.style.background = '#be185d';
+            btnAuto.textContent = '🎲 Tìm mối';
+            btnAuto.disabled = tooYoung;
+            btnAuto.title = tooYoung ? 'Cần trưởng thành (>=16 tuổi) mới cưới được' : 'Gọi pickPartner tìm ứng viên hợp tuổi/cảnh giới';
+            btnAuto.onclick = () => {
+              const cand = findCandidatePartner(ctx, run, h.id, h.n);
+              if (!cand) { showToast('Không tìm thấy ứng viên độc thân phù hợp.'); return; }
+              UI_STATE.matchTargetId = h.id;
+              UI_STATE.matchCandidate = cand;
+              renderModal();
+            };
+
+            const btnPick = document.createElement('button');
+            btnPick.className = 'kbvk-qbtn'; btnPick.textContent = '💌 Chỉ hôn';
+            btnPick.disabled = tooYoung;
+            btnPick.onclick = () => {
+              UI_STATE.matchTargetId = h.id;
+              UI_STATE.matchCandidate = null;
+              UI_STATE.matchSearch = '';
+              renderModal();
+            };
+            acts.append(btnAuto, btnPick);
+          }
+          const btnRejuv = document.createElement('button');
+          btnRejuv.className = 'kbvk-qbtn'; btnRejuv.textContent = '🌿 20t';
+          btnRejuv.onclick = () => { rejuvenateNpc(run, h.n, 20); showToast(`🌿 Đã trẻ hóa ${h.ten} về 20 tuổi!`); renderModal(); };
+          acts.appendChild(btnRejuv);
+
+          row.append(left, acts);
+          listBox.appendChild(row);
+        });
+      }
+      body.appendChild(listBox);
+      const note = document.createElement('div');
+      note.className = 'kbvk-note';
+      note.textContent = `Tổng ${heirs.length} con/cháu · Dùng hàm hôn nhân gốc (pickPartner / wedNpcs) nên khớp 100% gia phả.`;
+      footer.append(note);
+      return;
+    }
+
+    // ===== SUB-TAB 1: BỒI DƯỠNG =====
     const rowFilter = document.createElement('div');
     rowFilter.className = 'kbvk-row';
     [
@@ -3817,20 +4272,16 @@
     body.appendChild(rowSearch);
 
     const listBox = document.createElement('div');
-    listBox.className = 'kbvk-list'; listBox.style.maxHeight = '300px';
+    listBox.className = 'kbvk-list'; listBox.style.maxHeight = '290px';
     const countNote = document.createElement('div');
     countNote.className = 'kbvk-note';
     const btnGroup = document.createElement('div');
-    btnGroup.style.cssText = 'display:flex;gap:8px;';
+    btnGroup.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
     const btnRejuvAll = document.createElement('button');
     btnRejuvAll.className = 'kbvk-qbtn';
     const btnMaxAllHc = document.createElement('button');
     btnMaxAllHc.className = 'kbvk-btn-primary';
     btnGroup.append(btnRejuvAll, btnMaxAllHc);
-
-    function isAdoptedChild(n) {
-      return n.danhPhan === 'con' && (n.conNuoi || n.adopted || n.isAdopted || n.kieuCon === 'nuoi');
-    }
 
     function getFilteredKin() {
       const arr = [];
@@ -3849,15 +4300,6 @@
       });
       arr.sort((a, b) => (b.alive - a.alive) || (b.cg - a.cg) || (b.hc - a.hc) || a.ten.localeCompare(b.ten, 'vi'));
       return arr;
-    }
-
-    function roleLabel(n) {
-      if (n.danhPhan === 'con') return isAdoptedChild(n) ? 'Con nuôi' : 'Con ruột';
-      if (n.danhPhan === 'chau') return 'Cháu';
-      if (n.danhPhan === 'de_tu') return 'Đồ đệ';
-      if (n.danhPhan === 'dao_lu') return 'Đạo lữ';
-      if (n.danhPhan === 'concubine') return 'Thiếp';
-      return n.danhPhan || '';
     }
 
     function refreshKinList() {
@@ -4538,6 +4980,7 @@
           mountButton(tt);
           const cfg = loadSysCfg();
           if (cfg.conceiveBoost) applyConceiveBoost(true);
+          if (cfg.grandchildMult && cfg.grandchildMult > 1) applyGrandchildFactor(cfg.grandchildMult);
           const rep = checkGameApi(tt);
           if (rep.status === 'error') showToast('🔴 Kho Bảo Vạn Kiếp: Phát hiện game đổi API! Bấm nút góc trái để xem.');
           if (cfg.autoCheck && cfg.updateUrl) setTimeout(() => checkModUpdate(true), 2500);

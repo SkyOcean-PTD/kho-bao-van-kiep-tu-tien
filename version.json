@@ -1,7 +1,7 @@
 {
-  "version": "3.4.7",
+  "version": "3.4.8",
   "gameVersion": "0.3.6d",
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "v3.4.7: Nâng cấp Tooltip & Ảnh vật phẩm thật (.webp) chuẩn giao diện game + Hiển thị chi tiết Bí phương (Luyện ra, Nguyên liệu, Đã thuộc), Chiêu thức, Bế quan và Bộ đồ."
+  "changelog": "v3.4.8: Tối ưu điện thoại (không ảnh hưởng PC) + Mục 💍 Hôn Sự & Hậu Duệ (tìm mối, chỉ hôn cho con, chỉnh tỉ lệ sinh cháu) + Xóa cảnh báo mod.yaml + Sửa 5 lỗi vặt + Soi API Tông Môn."
 }
