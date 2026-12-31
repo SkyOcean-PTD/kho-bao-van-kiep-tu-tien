@@ -5810,6 +5810,32 @@
     const btnRescan = document.createElement('button');
     btnRescan.className = 'kbvk-qbtn'; btnRescan.textContent = '🔍 Quét lại API';
     btnRescan.onclick = () => { checkGameApi(TT_REF); showToast('🔍 Đã quét lại API.'); renderModal(); };
+    const btnSoiFull = document.createElement('button');
+    btnSoiFull.className = 'kbvk-qbtn'; btnSoiFull.textContent = '🔬 Soi Full API';
+    btnSoiFull.title = 'Xuất toàn bộ danh sách module TT.core, run, nhanVat, meta để thiết kế tính năng mới';
+    btnSoiFull.onclick = async () => {
+      const st = TT_REF && typeof TT_REF.state === 'function' ? safe(() => TT_REF.state(), {}) : {};
+      const r = st.run || {};
+      const n = r.nhanVat || {};
+      const m = st.meta || {};
+      const lines = [
+        `=== FULL API DUMP · Game ${(TT_REF && (TT_REF.gameVersion || TT_REF.version)) || '?'} ===`,
+        'META KEYS: ' + Object.keys(m).join(', '),
+        'RUN KEYS: ' + Object.keys(r).join(', '),
+        'NHANVAT KEYS: ' + Object.keys(n).join(', '),
+        'TT.game KEYS: ' + (TT_REF && TT_REF.game ? Object.keys(TT_REF.game).join(', ') : 'N/A'),
+        '--- ALL TT.core MODULES ---'
+      ];
+      if (TT_REF && TT_REF.core) {
+        Object.keys(TT_REF.core).sort().forEach((k) => {
+          const mod = TT_REF.core[k];
+          if (mod && typeof mod === 'object') lines.push(`${k}: ${Object.keys(mod).join(', ')}`);
+        });
+      }
+      const txt = lines.join('\n');
+      try { await navigator.clipboard.writeText(txt); showToast(`🔬 Đã copy ${Object.keys((TT_REF && TT_REF.core) || {}).length} module API!`); }
+      catch (_) { prompt('Copy Full API:', txt); }
+    };
     const btnCopyDiag = document.createElement('button');
     btnCopyDiag.className = 'kbvk-add-one'; btnCopyDiag.textContent = '📋 Copy báo lỗi API';
     btnCopyDiag.onclick = async () => {
@@ -5817,7 +5843,7 @@
       try { await navigator.clipboard.writeText(txt); showToast('📋 Đã chép báo lỗi API!'); }
       catch (_) { prompt('Copy đoạn báo lỗi API:', txt); }
     };
-    rowApiBtns.append(btnRescan, btnCopyDiag);
+    rowApiBtns.append(btnRescan, btnCopyDiag, btnSoiFull);
     body.appendChild(rowApiBtns);
 
     const secUpd = document.createElement('div');
