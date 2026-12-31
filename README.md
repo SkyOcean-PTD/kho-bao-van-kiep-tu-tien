@@ -1,4 +1,4 @@
-# ✦ KHO BẢO VẠN KIẾP · ALL-IN-ONE (`v3.4.4`)
+# ✦ KHO BẢO VẠN KIẾP · ALL-IN-ONE (`v3.4.5`)
 
 > *"Nhất niệm phá cảnh nghịch thiên mệnh, cải căn hoán cốt định càn khôn.*  
 > *Vạn bảo quy tâm, kinh mạch tự thành — tâm duyên vạn giới tại chưởng trung."*
@@ -7,12 +7,12 @@
 
 ---
 
-## ✨ Điểm Mới Nổi Bật Trong Bản v3.4.4
+## ✨ Điểm Mới Nổi Bật Trong Bản v3.4.5
 
-* 👶 **Sửa Triệt Để Cầu Tự 100% Qua `balance/family` Gốc (`🧭 Radar & NPC`):**
-  * Chuyển sang dùng trực tiếp **`core['balance/family']`** và bộ hàm chính thống **`familyBalanceSetters`** của game để đẩy tỉ lệ cầu tự (`CONCEIVE_CHANCE`, `CONCUBINE_CONCEIVE`, `CONCEIVE_FAIL_BONUS`, `CROSS_RACE_CONCEIVE_MULT`) lên **100%** và đưa hồi chiêu (`CONCEIVE_COOLDOWN`, `CONCUBINE_COOLDOWN`) về **0**.
-  * Tự động xử lý an toàn cả dữ liệu dạng mảng/object bên trong nhằm vượt qua hoàn toàn giới hạn **ES Module `read-only`**, đồng thời khôi phục nguyên bản khi tắt.
-  * Sửa lỗi hiển thị nhầm lý do chặn **`conceiveBlock`** trên Đạo lữ hợp lệ; giữ nguyên nút **`👶 Cầu tự ngay`**, **`♻ Xóa hồi chiêu`** quét sâu và nút **`🔍 Soi API`** chẩn đoán nhanh.
+* 🌿 **Trẻ Hóa Đạo Lữ & Hoàn Thiện Cầu Tự 100% (`🧭 Radar & NPC`):**
+  * Bổ sung nút **`🌿 Trẻ hóa`** ngay trên dòng từng Đạo lữ để đưa tuổi về `20` (`namSinh`), kèm hiển thị trực tiếp số tuổi hiện tại của NPC.
+  * Nút **`👶 Cầu tự ngay`** tự động phát hiện và trẻ hóa Đạo lữ khi gặp cảnh báo chặn `"tuổi đã cao, khó có con được nữa"`.
+  * Sử dụng trực tiếp **`core['balance/family']`** và bộ hàm chính thống **`familyBalanceSetters`** của game để đẩy tỉ lệ cầu tự lên **100%**, đưa hồi chiêu về **0** và tự khôi phục nguyên bản khi tắt.
 * 🗺 **Radar Chuẩn Gốc, Định Vị Tông Môn & Mở Sương Mù (`🧭 Radar & NPC`):**
   * Gọi thẳng HUD gốc `bayToi` + `guide` để tự động bay camera và ghim mục tiêu trực tiếp trên bản đồ.
   * Giải mã chuẩn tên Tông Môn, địa điểm và Chưởng môn kèm thời gian di chuyển thực tế; bổ sung bộ lọc **Đang tuyển đồ**, **Hợp linh căn**, **Chính / Tà** và nút **`☁ Mở toàn bộ Sương mù`**.
@@ -40,7 +40,7 @@
 2. 🐾 **Linh Thú:** *Chuồng đang nuôi (5 nhóm + Max đồng bộ) · Triệu hồi mới.*
 3. ⚡ **Nhân Vật:** *Cảnh giới & Tuổi · Dược kháng, Sẹo đột phá & Linh điền · Chỉ số Sức mạnh / Tu luyện · Linh Căn & Thể Chất · Tông Môn / Thù Oán / Danh Vọng.*
 4. 🌀 **Kinh Mạch:** *Công cụ nhanh (Đả thông, Phủ màu, Lĩnh ngộ, Bản Mệnh, 4 Nghề, Bí phương, Dị hỏa, Hoàn Mỹ) · Tự Xếp Kinh Mạch 3 mục tiêu & Bộ 1–3 + Bảng so sánh 7 chỉ số + Undo 3 bước.*
-5. 🧭 **Radar & NPC:** *Sự Kiện & Đấu Giá · Tông Môn (lọc tuyển đồ / hợp căn / chính-tà) · Đạo Lữ & NPC (Hồi sinh, Kết Đạo lữ, Cầu tự 100% chuẩn `balance/family`, Max Hảo cảm).*
+5. 🧭 **Radar & NPC:** *Sự Kiện & Đấu Giá · Tông Môn (lọc tuyển đồ / hợp căn / chính-tà) · Đạo Lữ & NPC (Hồi sinh, Kết Đạo lữ, Trẻ hóa 20 tuổi, Cầu tự 100%, Max Hảo cảm).*
 6. ⚙ **Hệ Thống:** *Điểm lưu cứu hộ 1 chạm · Kiểm tra API game · Đổi phím tắt (mặc định `F8`, `Esc` đóng nhanh) · Kéo thả nút nổi · Tự động cập nhật qua GitHub.*
 
 ---
@@ -48,11 +48,11 @@
 ## 📜 Hướng Dẫn Cài Đặt & Tự Động Cập Nhật
 
 * **Cài mới lần đầu:**
-  1. Tải file `kho-bao-van-kiep-v3.4.4.zip` tại mục **Releases** (không cần giải nén).
+  1. Tải file `kho-bao-van-kiep-v3.4.5.zip` tại mục **Releases** (không cần giải nén).
   2. Vào game → **Cài đặt** → **Mods** → **Cài mod** → chọn file `.zip` vừa tải.
   3. Tải lại trang game, bấm nút `✦ Kho Bảo` góc trái dưới hoặc phím `F8` để mở.
 * **Cập nhật nhanh trong game (từ v3.1 trở lên):**
-  * Mở mod (`F8`) → sang tab `⚙ Hệ Thống` → bấm `🔄 Kiểm tra bản mới` → `⬇ Cài v3.4.4 ngay`.
+  * Mở mod (`F8`) → sang tab `⚙ Hệ Thống` → bấm `🔄 Kiểm tra bản mới` → `⬇ Cài v3.4.5 ngay`.
 
 ---
 

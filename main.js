@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.4';
+  const MOD_VER = '3.4.5';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -350,6 +350,25 @@
     return cleared;
   }
 
+  function getNpcAge(run, n) {
+    if (!n || typeof n !== 'object') return null;
+    if (typeof n.namSinh === 'number' && run && typeof run.nam === 'number') {
+      return Math.max(0, Math.floor(run.nam - n.namSinh));
+    }
+    if (typeof n.tuoi === 'number') return Math.floor(n.tuoi);
+    return null;
+  }
+
+  function rejuvenateNpc(run, n, targetAge) {
+    if (!n || typeof n !== 'object') return false;
+    const age = Math.max(18, Math.floor(Number(targetAge) || 20));
+    if (run && typeof run.nam === 'number') {
+      n.namSinh = Math.floor(run.nam - age);
+    }
+    if (typeof n.tuoi === 'number') n.tuoi = age;
+    return true;
+  }
+
   function getConceiveBlockReason(ctx, run, npcId, npcObj) {
     const FA = C('character/family');
     if (!FA || typeof FA.conceiveBlock !== 'function') return null;
@@ -367,21 +386,46 @@
     const cleared = clearConceiveCooldowns(run, nv, npcObj);
     const cfg = loadSysCfg();
     if (!cfg.conceiveBoost) { cfg.conceiveBoost = true; saveSysCfg(cfg); }
+
+    let rejuvNote = '';
+    let blk = getConceiveBlockReason(ctx, run, npcId, npcObj);
+    if (blk && /tuổi|già|cao|age/i.test(blk)) {
+      rejuvenateNpc(run, npcObj, 20);
+      rejuvNote = ' · đã trẻ hóa Đạo lữ về 20 tuổi';
+      blk = getConceiveBlockReason(ctx, run, npcId, npcObj);
+      if (blk && /tuổi|già|cao|age/i.test(blk)) {
+        nv.tuoi = 20;
+        if (typeof nv.namSinh === 'number' && typeof run.nam === 'number') {
+          nv.namSinh = Math.floor(run.nam - 20);
+        }
+        rejuvNote = ' · đã trẻ hóa Đạo lữ & nhân vật chính về 20 tuổi';
+        blk = getConceiveBlockReason(ctx, run, npcId, npcObj);
+      }
+    }
+
     const FA = C('character/family');
     const ch = (FA && typeof FA.conceiveChance === 'function') ? safe(() => FA.conceiveChance(ctx, npcObj), null) : null;
     const pct = typeof ch === 'number' ? Math.round(ch * 100) + '%' : '100%';
+    if (blk) {
+      return {
+        ok: true,
+        msg: `👶 Đã bật Cầu tự ${pct}${rejuvNote} (xóa ${cleared} cờ) · Lưu ý còn chặn: ${blk}`
+      };
+    }
     return {
       ok: true,
-      msg: `👶 Đã kích hoạt Cầu tự ${pct} & xóa ${cleared} cờ hồi chiêu cho ${npcObj.ten || npcId}! Giờ đứng cùng ô rồi bấm Cầu tự trong bảng Nhân mạch game.`
+      msg: `👶 Sẵn sàng Cầu tự ${pct}${rejuvNote} cho ${npcObj.ten || npcId}! Đứng cùng ô rồi bấm Cầu tự trong bảng Nhân mạch game.`
     };
   }
 
   function buildConceiveDiag(ctx, run) {
     const BF = TT_REF && TT_REF.core && TT_REF.core['balance/family'];
     const FA = C('character/family');
+    const nv = run && run.nhanVat;
     const lines = [
       `=== SOI API CẦU TỰ · v${MOD_VER} ===`,
-      `Trạng thái patch: ${FAMILY_PATCH.mode} (${FAMILY_PATCH.lastStatus})`
+      `Trạng thái patch: ${FAMILY_PATCH.mode} (${FAMILY_PATCH.lastStatus})`,
+      `Nhân vật chính: tuổi=${nv ? Math.floor(Number(nv.tuoi) || 0) : '?'} | năm hiện tại=${run ? Math.floor(Number(run.nam) || 0) : '?'}`
     ];
     if (BF) {
       lines.push(`balance/family: CONCEIVE_CHANCE=${JSON.stringify(BF.CONCEIVE_CHANCE)} | CONCEIVE_COOLDOWN=${JSON.stringify(BF.CONCEIVE_COOLDOWN)} | CONCUBINE_CONCEIVE=${JSON.stringify(BF.CONCUBINE_CONCEIVE)}`);
@@ -391,10 +435,11 @@
       const partner = Object.entries(run.npc).find(([, n]) => n && (n.danhPhan === 'dao_lu' || n.danhPhan === 'concubine'));
       if (partner) {
         const [pid, pn] = partner;
+        const age = getNpcAge(run, pn);
         const ch = FA && typeof FA.conceiveChance === 'function' ? safe(() => FA.conceiveChance(ctx, pn), 'err') : 'N/A';
         const blkId = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pid), 'err') : 'N/A';
         const blkObj = FA && typeof FA.conceiveBlock === 'function' ? safe(() => FA.conceiveBlock(ctx, pn), 'err') : 'N/A';
-        lines.push(`Đạo lữ mẫu (${pid} · danhPhan=${pn.danhPhan}): conceiveChance=${ch} | block(id)=${JSON.stringify(blkId)} | block(obj)=${JSON.stringify(blkObj)}`);
+        lines.push(`Đạo lữ mẫu (${pid} · danhPhan=${pn.danhPhan} · tuổi=${age ?? '?'} · namSinh=${pn.namSinh}): conceiveChance=${ch} | block(id)=${JSON.stringify(blkId)} | block(obj)=${JSON.stringify(blkObj)}`);
       }
     }
     return lines.join('\n');
@@ -3174,8 +3219,10 @@
               if (blk) blkTxt = `<div class="kbvk-item-desc" style="color:#fbbf24">⚠ Chặn cầu tự: ${blk}</div>`;
             }
 
+            const npcAge = getNpcAge(run, n);
+            const ageTxt = npcAge !== null ? ` · ${npcAge}t` : '';
             const left = document.createElement('div');
-            left.innerHTML = `<div><b>${ten}</b>${!alive ? ' <span style="color:#f87171">[Đã mất]</span>' : ''}${isPartner ? ' <span style="color:#f472b6">[Đạo lữ]</span>' : ''} <span class="kbvk-item-meta">· ${rName} · HC <b style="color:#f472b6">${entry.hc}</b>${ctTxt}${placeTxt}</span></div>` + blkTxt;
+            left.innerHTML = `<div><b>${ten}</b>${!alive ? ' <span style="color:#f87171">[Đã mất]</span>' : ''}${isPartner ? ' <span style="color:#f472b6">[Đạo lữ]</span>' : ''} <span class="kbvk-item-meta">· ${rName}${ageTxt} · HC <b style="color:#f472b6">${entry.hc}</b>${ctTxt}${placeTxt}</span></div>` + blkTxt;
 
             const acts = document.createElement('div');
             acts.className = 'kbvk-item-actions';
@@ -3187,15 +3234,26 @@
               acts.appendChild(btnRev);
             } else {
               if (isPartner) {
+                const btnRejuv = document.createElement('button');
+                btnRejuv.className = 'kbvk-qbtn';
+                btnRejuv.textContent = '🌿 Trẻ hóa';
+                btnRejuv.title = 'Đưa Đạo lữ về 20 tuổi (gỡ chặn tuổi đã cao khi cầu tự)';
+                btnRejuv.onclick = () => {
+                  rejuvenateNpc(run, n, 20);
+                  showToast(`🌿 Đã trẻ hóa ${ten} về 20 tuổi!`);
+                  refreshNpcList();
+                };
+                acts.appendChild(btnRejuv);
+
                 const btnConceive = document.createElement('button');
                 btnConceive.className = 'kbvk-add-one';
                 btnConceive.style.background = '#be185d';
                 btnConceive.textContent = '👶 Cầu tự ngay';
-                btnConceive.title = 'Xóa hồi chiêu + ép tỉ lệ 100% và gọi trực tiếp hàm Cầu tự của game';
+                btnConceive.title = 'Bật Cầu tự 100%, xóa hồi chiêu và tự trẻ hóa về 20 tuổi nếu bị chặn tuổi cao';
                 btnConceive.onclick = () => {
                   const res = triggerDirectConceive(ctx, run, nv, id, n);
                   showToast(res.msg);
-                  refreshNpcList();
+                  renderModal();
                 };
                 acts.appendChild(btnConceive);
               } else {
@@ -3477,3 +3535,4 @@
     }
   });
 })();
+

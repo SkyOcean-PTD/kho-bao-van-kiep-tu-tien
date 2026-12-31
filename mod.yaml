@@ -1,14 +1,15 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.4.4
+version: 3.4.5
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.4 (Sửa triệt để Cầu tự qua balance/family · Siêu bền):
-  - Sửa triệt để Cầu tự 100%: Sử dụng trực tiếp core['balance/family'] và familyBalanceSetters gốc của game để đẩy CONCEIVE_CHANCE / CONCUBINE_CONCEIVE / CONCEIVE_FAIL_BONUS lên 100% và đưa CONCEIVE_COOLDOWN / CONCUBINE_COOLDOWN về 0 (tương thích hoàn toàn với ES Module read-only, bật/tắt khôi phục nguyên bản).
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.5 (Cầu tự 100% & Trẻ hóa Đạo lữ · Siêu bền):
+  - Hoàn thiện Cầu tự 100% & Trẻ hóa Đạo lữ: Đẩy tỉ lệ cầu tự lên 100% và hồi chiêu về 0 qua core['balance/family'] + familyBalanceSetters; hiển thị tuổi NPC, thêm nút "🌿 Trẻ hóa" (đưa Đạo lữ về 20 tuổi) và tự động trẻ hóa khi bấm "👶 Cầu tự ngay" gặp chặn "tuổi đã cao".
   - Radar & Định vị chuẩn gốc: Gọi thẳng HUD bayToi + guide, giải mã 100% tên Tông Môn/địa điểm/Chưởng môn, bộ lọc (Đang tuyển đồ · Hợp linh căn · Chính / Tà), thời gian đi thực tế & Mở toàn bộ Sương mù bản đồ.
   - Kinh Mạch 7 chỉ số thực chiến: Tính trực tiếp qua tinhKinhMach, hỗ trợ Bộ 1/2/3, 3 mục tiêu xếp (Chiến đấu · Bế quan · Đột phá), Ghim (📌), Luôn giữ (🔄), Luôn bỏ (🚫), Đồ kho, kiểm tra ô trống túi đồ trước khi tháo/lắp bằng lệnh gốc + Hoàn tác 3 bước.
   - Tiện ích: Xóa Dược kháng, Xóa sẹo đột phá & chữa ô tổn, 3 nút Pháp Bảo Bản Mệnh, Thúc chín 100% Linh điền & Thu hoạch tại chỗ, Điểm lưu cứu hộ 1 chạm.
   - Lớp bọc chống gãy: Proxy C(m) tự dò hàm TT.core, cầu dao cô lập lỗi từng tab, chuẩn hóa TT.itemBase, bảo vệ đồ bộ & đồ bộ kinh mạch khác, nhận diện linh thú xuất chiến qua fieldFamiliars.
 script: main.js
+

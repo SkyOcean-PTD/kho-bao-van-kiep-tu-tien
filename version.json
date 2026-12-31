@@ -1,8 +1,8 @@
 {
-  "version": "3.4.4",
+  "version": "3.4.5",
   "gameVersion": "0.3.6d",
   "apiVersion": 1,
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "v3.4.4: Sửa triệt để tính năng Cầu tự 100% bằng core['balance/family'] & familyBalanceSetters gốc của game (đẩy tỉ lệ lên 100% và hồi chiêu về 0, vượt qua hoàn toàn ES Module read-only)."
+  "changelog": "v3.4.5: Thêm nút Trẻ hóa (đưa Đạo lữ về 20 tuổi), hiển thị tuổi NPC và tự động trẻ hóa khi Cầu tự gặp chặn 'tuổi đã cao, khó có con được nữa'."
 }
