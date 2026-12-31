@@ -2,8 +2,8 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.10';
-  const TARGET_GAME_VER = '0.3.6h';
+  const MOD_VER = '3.5.0';
+  const TARGET_GAME_VER = '0.3.7a';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
   const FAV_KEY = 'mod:' + MOD_ID + ':favs';
@@ -752,8 +752,8 @@
     addCheck('tt.state()', !!(t && typeof t.state === 'function'), 'OK', true);
     addCheck('tt.game.readCtx()', !!(t && t.game && typeof t.game.readCtx === 'function'), 'OK', true);
     addCheck('TT.core Proxy', !!(t && t.core), t && t.core ? `OK (${Object.keys(t.core).length} module)` : 'Không có TT.core', false);
-    const hasKmFn = !!(fn('character/meridians', 'computeMeridians') || fn('character/kinh_mach', 'tinhKinhMach'));
-    addCheck('computeMeridians', hasKmFn, hasKmFn ? 'OK' : 'Thiếu hàm kinh mạch gốc', false);
+    const hasKmFn = !!(fn('character/meridians', 'computeMeridianEffects') || fn('character/meridians', 'computeMeridians') || fn('character/kinh_mach', 'tinhKinhMach'));
+    addCheck('computeMeridianEffects', hasKmFn, hasKmFn ? 'OK' : 'Thiếu hàm kinh mạch gốc', false);
     addCheck('character/family', getFamilyModules().length > 0, getFamilyModules().length > 0 ? `OK (${getFamilyModules().length} module · ${FAMILY_PATCH.mode})` : 'Thiếu module gia đình', false);
     const status = errors.length > 0 ? 'error' : 'ok';
     LAST_API_REPORT = { status, gameVer, apiVer, checkedAt: new Date().toLocaleTimeString('vi-VN'), checks, errors, warnings };
@@ -970,7 +970,10 @@
     adoptSearch: '',
     adoptMode: 'con_nuoi',
     spotMode: 'enemy',
-    spotSearch: ''
+    spotSearch: '',
+    havenSub: 'overview',
+    havenSelectedSlot: 'all',
+    havenStorageSearch: ''
   };
 
   function getContext() {
@@ -1995,14 +1998,31 @@
     };
   }
 
+  function resolveMeridianTemplate(K, nvObj, ct) {
+    if (!K || typeof K.templateOf !== 'function') return null;
+    const tries = [
+      () => K.templateOf(nvObj, ct),
+      () => K.templateOf(ct, nvObj),
+      () => K.templateOf(nvObj && nvObj.kinhMach, ct),
+      () => K.templateOf(ct, nvObj && nvObj.kinhMach && nvObj.kinhMach.mau),
+      () => K.templateOf(nvObj && nvObj.theChat, ct)
+    ];
+    for (const t of tries) {
+      const r = safe(t, null);
+      if (r && typeof r === 'object') return r;
+    }
+    return null;
+  }
+
   function runMeridianOptimizerV2(nv, ctx, run, opt) {
     const K = C('character/meridians');
-    const calcKm = K.computeMeridians || fn('character/kinh_mach', 'tinhKinhMach');
+    const calcEff = K.computeMeridianEffects || fn('character/kinh_mach', 'tinhKinhMach');
+    const calcRaw = K.computeMeridians;
     const validPl = K.validPlacements || fn('character/kinh_mach', 'validPlacements');
     const L = C('character/meridianLoadout');
     const ct = ctx && ctx.content;
-    if (!nv || !nv.kinhMach || !ct || !calcKm || !validPl) {
-      return { error: 'Không tìm thấy API kinh mạch gốc (computeMeridians / validPlacements).' };
+    if (!nv || !nv.kinhMach || !ct || (!calcEff && !calcRaw) || !validPl) {
+      return { error: 'Không tìm thấy API kinh mạch gốc (computeMeridianEffects / validPlacements).' };
     }
 
     const slots = safe(() => L.loadoutsOf(nv), []) || [];
@@ -2020,10 +2040,38 @@
       simBase.kinhMach.activeLoadout = bo;
     }
 
-    const beforeKm = safe(() => calcKm(simBase, ct), null);
+    const tpl = resolveMeridianTemplate(K, simBase, ct);
+    const kmErrs = [];
+    const callCalcKm = (nvObj) => {
+      if (typeof calcEff === 'function') {
+        try {
+          const r = calcEff(nvObj, ct);
+          if (r && typeof r === 'object') return r;
+        } catch (e) {
+          if (kmErrs.length < 4) kmErrs.push('computeMeridianEffects(nv,ct): ' + (e && e.message ? e.message : e));
+        }
+      }
+      if (typeof calcRaw === 'function') {
+        const curTpl = tpl || resolveMeridianTemplate(K, nvObj, ct);
+        if (curTpl) {
+          try {
+            const r = calcRaw(nvObj, ct, curTpl);
+            if (r && typeof r === 'object') return r;
+          } catch (e) {
+            if (kmErrs.length < 4) kmErrs.push('computeMeridians(nv,ct,tpl): ' + (e && e.message ? e.message : e));
+          }
+        }
+      }
+      return null;
+    };
+
+    const beforeKm = callCalcKm(simBase);
+    if (!beforeKm) {
+      return { error: `Không gọi được hàm tính kinh mạch (${kmErrs.join(' | ') || 'trả về null'})` };
+    }
     const before = extractKmStatsFromGame(beforeKm);
-    if (curPieces.length > 0 && before.pieceCount === 0 && beforeKm && typeof beforeKm === 'object') {
-      return { error: 'Cấu trúc trả về của computeMeridians bị lệch key: ' + Object.keys(beforeKm).join(', ') };
+    if (curPieces.length > 0 && before.pieceCount === 0) {
+      return { error: 'Cấu trúc trả về của computeMeridianEffects bị lệch key: ' + Object.keys(beforeKm).join(', ') };
     }
 
     const pinSet = new Set(opt.pin || []);
@@ -2040,8 +2088,11 @@
 
     const poolIds = new Set();
     for (const p of curPieces) poolIds.add(p.item);
-    if (opt.useBag && simBase.tuiDo) {
-      for (const id of Object.keys(simBase.tuiDo)) if ((Number(simBase.tuiDo[id]) || 0) > 0) poolIds.add(id);
+    if (simBase.tuiDo) {
+      for (const id of Object.keys(simBase.tuiDo)) {
+        if ((Number(simBase.tuiDo[id]) || 0) <= 0) continue;
+        if (opt.useBag || keepSet.has(id) || keepSet.has(idGoc(id))) poolIds.add(id);
+      }
     }
     if (opt.useStorage) {
       for (const id of storageMap.keys()) poolIds.add(id);
@@ -2059,16 +2110,27 @@
       return true;
     });
 
+    const candPriority = (id) => {
+      const it = ct.items.get(idGoc(id)) || {};
+      const bd = (it.bi_dong && typeof it.bi_dong === 'object') ? it.bi_dong : {};
+      const pham = Number(it.pham_cap ?? it.pham) || 1;
+      const elemBonus = getObjElements(it).includes(opt.pathElem) ? 35 : 0;
+      const ll = Number(it.linh_luc) || 0;
+      if (opt.goal === 'bequan') {
+        return (Number(bd.toc_do) || 0) * 180 + (Number(bd.khang_tam_ma) || 0) * 40 + ll * 0.5 + pham * 8 + elemBonus;
+      }
+      if (opt.goal === 'dotpha') {
+        return (Number(bd.dot_pha) || 0) * 400 + (Number(bd.khang_tam_ma) || 0) * 120 + ll * 0.3 + pham * 8 + elemBonus;
+      }
+      const hasSkill = it.chieu ? 55 : 0;
+      return ll * 2.2 + hasSkill + ((Number(bd.khi_huyet) || 0) + (Number(bd.ho_the) || 0)) * 90 + ((Number(bd.sat_thuong) || 0) + (Number(bd.bao_kich) || 0)) * 110 + pham * 10 + elemBonus;
+    };
+
     candidates.sort((a, b) => {
       const ka = (keepSet.has(a) || keepSet.has(idGoc(a))) ? 1 : 0;
       const kb = (keepSet.has(b) || keepSet.has(idGoc(b))) ? 1 : 0;
       if (ka !== kb) return kb - ka;
-      const ia = ct.items.get(idGoc(a)) || {};
-      const ib = ct.items.get(idGoc(b)) || {};
-      const ea = getObjElements(ia).includes(opt.pathElem) ? 1 : 0;
-      const eb = getObjElements(ib).includes(opt.pathElem) ? 1 : 0;
-      if (ea !== eb) return eb - ea;
-      return (Number(ib.pham_cap ?? ib.pham) || 0) - (Number(ia.pham_cap ?? ia.pham) || 0);
+      return candPriority(b) - candPriority(a);
     });
 
     const scoreKm = (km) => {
@@ -2078,36 +2140,101 @@
       const st = extractKmStatsFromGame(km);
       const s = st.stats;
       if (opt.goal === 'bequan') {
-        return s.tocDo * 500 + s.linhLuc * 1 + st.totalCells * 5 - st.clashCount * 50;
+        return s.tocDo * 650 + s.linhLuc * 1.2 + s.khangTamMa * 15 + st.totalCells * 6 - st.clashCount * 60;
       }
       if (opt.goal === 'dotpha') {
-        return s.dotPha * 300 + s.khangTamMa * 80 + s.linhLuc * 0.5 + st.totalCells * 5 - st.clashCount * 100;
+        return s.dotPha * 450 + s.khangTamMa * 120 + s.linhLuc * 0.8 + st.totalCells * 5 - st.clashCount * 150;
       }
-      return s.linhLuc * 2 + s.uyLuc * 0.25 + s.khiHuyet * 1.5 + s.hoThe * 1.5 + s.tocDo * 4 + st.totalCells * 12 - st.clashCount * 80;
+      return s.linhLuc * 2.5 + s.uyLuc * 0.45 + s.khiHuyet * 2.2 + s.hoThe * 2.2 + s.tocDo * 2.5 + st.totalCells * 10 - st.clashCount * 90;
     };
 
-    const ROT = [0, 1, 2, 3];
-    for (const id of candidates.slice(0, 45)) {
-      const placements = safe(() => validPl(sim, ct, id, ROT), []) || [];
-      let bestP = null;
-      let bestS = scoreKm(safe(() => calcKm(sim, ct), null));
-      const isKeep = keepSet.has(id) || keepSet.has(idGoc(id));
-      for (const p of placements) {
-        sim.kinhMach.manh.push(p);
-        const km = safe(() => calcKm(sim, ct), null);
-        sim.kinhMach.manh.pop();
-        const pArr = getKmPiecesArr(km);
-        if (!km || !pArr.every((m) => isKmPieceActive(m))) continue;
-        if (!opt.allowClash && !isKeep && getKmClashCount(km) > 0) continue;
-        const sc = scoreKm(km);
-        if (isKeep ? (!bestP || sc > bestS) : (sc > bestS + 0.01)) { bestS = sc; bestP = p; }
-      }
-      if (bestP) sim.kinhMach.manh.push(bestP);
+    // Đảm bảo luôn giữ toàn bộ mảnh đang lắp trong danh sách ứng viên (tránh bị đồ túi đẩy mất)
+    const curIdSet = new Set(curPieces.map((p) => p.item));
+    const topCands = candidates.slice(0, 75);
+    const topSet = new Set(topCands);
+    for (const id of candidates) {
+      if (curIdSet.has(id) && !topSet.has(id)) { topCands.push(id); topSet.add(id); }
     }
 
-    const afterKm = safe(() => calcKm(sim, ct), null);
+    const ROT = [0, 1, 2, 3];
+    const fillMultiPass = (simObj, candList, maxPasses) => {
+      const placedSet = new Set((simObj.kinhMach.manh || []).map((p) => p.item));
+      for (let pass = 0; pass < (maxPasses || 4); pass++) {
+        let placedAny = false;
+        for (const id of candList) {
+          if (placedSet.has(id)) continue;
+          let placements = safe(() => validPl(simObj, ct, id, ROT), null);
+          if (!Array.isArray(placements) || placements.length === 0) {
+            placements = safe(() => validPl(simObj, ct, id), []) || [];
+          }
+          if (!placements.length) continue;
+          let bestP = null;
+          let bestS = scoreKm(callCalcKm(simObj));
+          const isKeep = keepSet.has(id) || keepSet.has(idGoc(id));
+          for (const p of placements) {
+            simObj.kinhMach.manh.push(p);
+            const km = callCalcKm(simObj);
+            simObj.kinhMach.manh.pop();
+            const pArr = getKmPiecesArr(km);
+            if (!km || !pArr.every((m) => isKmPieceActive(m))) continue;
+            if (!opt.allowClash && !isKeep && getKmClashCount(km) > 0) continue;
+            const sc = scoreKm(km);
+            if (isKeep) {
+              if (!bestP || sc > bestS) { bestS = sc; bestP = p; }
+            } else if (sc > bestS + 0.01) {
+              bestS = sc; bestP = p;
+            }
+          }
+          if (bestP) {
+            simObj.kinhMach.manh.push(bestP);
+            placedSet.add(id);
+            placedAny = true;
+          }
+        }
+        if (!placedAny) break;
+      }
+      return simObj;
+    };
+
+    // Chiến lược 1: Xếp mới hoàn toàn (đa lượt để nối mạch lan rộng ra toàn bảng)
+    fillMultiPass(sim, topCands, 5);
+    const km1 = callCalcKm(sim);
+    const sc1 = scoreKm(km1);
+
+    // Chiến lược 2: Giữ nền hiện tại (lọc bỏ món cấm/tà) rồi đắp thêm từ túi/kho
+    const sim2 = deepClone(simBase);
+    for (const p of sim2.kinhMach.manh || []) sim2.tuiDo[p.item] = Math.max(1, Number(sim2.tuiDo[p.item]) || 0);
+    for (const id of storageMap.keys()) sim2.tuiDo[id] = Math.max(1, Number(sim2.tuiDo[id]) || 0);
+    sim2.kinhMach.manh = (simBase.kinhMach.manh || []).filter((p) => {
+      const base = idGoc(p.item);
+      if (pinSet.has(p.item) || pinSet.has(base)) return true;
+      if (banSet.has(p.item) || banSet.has(base)) return false;
+      const it = ct.items.get(base);
+      if (!opt.allowEvil && isEvilItem(base, it) && !keepSet.has(p.item) && !keepSet.has(base)) return false;
+      return true;
+    }).map((p) => ({ ...p }));
+    fillMultiPass(sim2, topCands, 3);
+    const km2 = callCalcKm(sim2);
+    const sc2 = scoreKm(km2);
+
+    // Đếm số món "Luôn giữ" (keepSet) thực tế được lắp ở mỗi chiến lược
+    const countKept = (simObj) => {
+      if (keepSet.size === 0) return 0;
+      let cnt = 0;
+      for (const p of (simObj.kinhMach.manh || [])) {
+        if (keepSet.has(p.item) || keepSet.has(idGoc(p.item))) cnt++;
+      }
+      return cnt;
+    };
+    const kept1 = countKept(sim);
+    const kept2 = countKept(sim2);
+
+    // Ưu tiên tuyệt đối phương án lắp được nhiều món "Luôn giữ" hơn; bằng nhau mới so điểm tổng
+    const pickSim2 = (kept2 > kept1) || (kept2 === kept1 && sc2 > sc1);
+    const useSim = pickSim2 ? sim2 : sim;
+    const afterKm = pickSim2 ? km2 : km1;
     const after = extractKmStatsFromGame(afterKm);
-    const plan = sim.kinhMach.manh.map((p) => ({ ...p }));
+    const plan = useSim.kinhMach.manh.map((p) => ({ ...p }));
 
     const oldIds = new Set(curPieces.map((m) => idGoc(m.item)));
     const newIds = new Set(plan.map((m) => idGoc(m.item)));
@@ -2115,7 +2242,6 @@
     const removedIds = [...oldIds].filter((id) => !newIds.has(id));
     const removedNames = removedIds.map((id) => (ct.items.get(id) && ct.items.get(id).ten) || id);
 
-    // Kiểm tra đồ cần lấy ra từ kho trước
     const needFromStorage = [];
     for (const p of plan) {
       const inHand = (Number(simBase.tuiDo[p.item]) || 0) > 0 || curPieces.some((x) => x.item === p.item);
@@ -2125,7 +2251,6 @@
       }
     }
 
-    // Kiểm tra ô trống túi đồ (chuẩn character/bag 0.3.6h + fallback tui_do)
     const BG = C('character/bag');
     const bagCapFn = BG.bagCapacity || fn('character/tui_do', 'sucChua');
     const bagSlotsFn = BG.bagSlots || fn('character/tui_do', 'oTui');
@@ -2155,7 +2280,11 @@
       if (KM_HISTORY.length > 3) KM_HISTORY.pop();
     }
 
-    if (typeof g.goManh === 'function' && typeof g.datManh === 'function') {
+    const fnRemove = typeof g.goManh === 'function' ? (i) => g.goManh(i) : (typeof g.removePiece === 'function' ? (i) => g.removePiece(i) : null);
+    const fnPlace = typeof g.datManh === 'function' ? (p) => g.datManh(p) : (typeof g.placePiece === 'function' ? (p) => g.placePiece(p) : null);
+    const fnMove = typeof g.doiManh === 'function' ? (i, p) => g.doiManh(i, p) : (typeof g.swapPiece === 'function' ? (i, p) => g.swapPiece(i, p) : null);
+
+    if (fnRemove && fnPlace) {
       if (bo !== act0 && typeof g.switchLoadout === 'function') {
         const err = safe(() => g.switchLoadout(bo), 'err');
         if (typeof err === 'string') { showToast(`❌ Không đổi được sang Bộ ${bo + 1}: ${err}`); return false; }
@@ -2165,14 +2294,14 @@
       const toRemove = (nvLive().kinhMach.manh || []).filter((p) => !targetMap.has(p.item)).map((p) => p.item);
       for (const id of toRemove) {
         const idx = nvLive().kinhMach.manh.findIndex((p) => p.item === id);
-        if (idx >= 0) safe(() => g.goManh(idx));
+        if (idx >= 0) safe(() => fnRemove(idx));
       }
       for (const p of plan) {
         const idx = nvLive().kinhMach.manh.findIndex((x) => x.item === p.item);
         if (idx >= 0) {
-          if (typeof g.doiManh === 'function') safe(() => g.doiManh(idx, p));
+          if (fnMove) safe(() => fnMove(idx, p));
         } else {
-          if (!checkPlace || !safe(() => checkPlace(nvLive(), ct, p), 'x')) safe(() => g.datManh(p));
+          if (!checkPlace || !safe(() => checkPlace(nvLive(), ct, p), 'x')) safe(() => fnPlace(p));
         }
       }
       if (bo !== act0 && typeof g.switchLoadout === 'function') safe(() => g.switchLoadout(act0));
@@ -2528,6 +2657,7 @@
       { id: 'stats', label: '⚡ Nhân Vật' },
       { id: 'kinh_mach', label: '🌀 Kinh Mạch' },
       { id: 'kin_disciple', label: '👨‍👩‍👧 Gia Tộc' },
+      { id: 'haven', label: '🏡 Động Phủ' },
       { id: 'sect', label: '🏯 Tông Môn' },
       { id: 'radar_npc', label: '🧭 Radar & NPC' },
       { id: 'system', label: '⚙ Hệ Thống' }
@@ -2583,6 +2713,7 @@
         else if (UI_STATE.tab === 'stats') renderTabStats(body, footer, ctx, run, nv, meta);
         else if (UI_STATE.tab === 'kinh_mach') renderTabKinhMach(body, footer, ctx, run, nv, meta);
         else if (UI_STATE.tab === 'kin_disciple') renderTabKinDisciple(body, footer, ctx, run, nv, meta);
+        else if (UI_STATE.tab === 'haven') renderTabHaven(body, footer, ctx, run, nv, meta);
         else if (UI_STATE.tab === 'sect') renderTabSect(body, footer, ctx, run, nv, meta);
         else if (UI_STATE.tab === 'radar_npc') renderTabRadarNpc(body, footer, ctx, run, nv);
         else renderTabSystem(body, footer, apiRep, run);
@@ -3738,7 +3869,7 @@
 
     const secOpt = document.createElement('div');
     secOpt.className = 'kbvk-sec-title';
-    secOpt.textContent = '🧠 Tự Xếp Kinh Mạch Chuẩn Game (computeMeridians · Bộ 1–3 · 3 Mục Tiêu)';
+    secOpt.textContent = '🧠 Tự Xếp Kinh Mạch Chuẩn Game (computeMeridianEffects · Bộ 1–3 · 3 Mục Tiêu)';
     body.appendChild(secOpt);
 
     // 3 mục tiêu xếp + Bộ 1/2/3
@@ -3919,7 +4050,7 @@
         const tbl = document.createElement('table');
         tbl.className = 'kbvk-tbl';
         tbl.innerHTML = `
-          <thead><tr><th>7 Chỉ số gốc (computeMeridians)</th><th>Trước</th><th>Sau khi xếp</th><th>Chênh lệch</th></tr></thead>
+          <thead><tr><th>7 Chỉ số gốc (computeMeridianEffects)</th><th>Trước</th><th>Sau khi xếp</th><th>Chênh lệch</th></tr></thead>
           <tbody>
             ${statRows.map((r) => `<tr><td>${r.label}</td><td>${fmtStatVal(before.stats[r.key] || 0, r.pct, r.dec)}</td><td><b>${fmtStatVal(after.stats[r.key] || 0, r.pct, r.dec)}</b></td><td>${fmtStatDiff((after.stats[r.key] || 0) - (before.stats[r.key] || 0), r.pct, r.dec)}</td></tr>`).join('')}
           </tbody>`;
@@ -4997,6 +5128,618 @@
     refreshKinList();
   }
 
+  // ==================== TAB: ĐỘNG PHỦ, TRANG VIÊN & ĐỘNG THIÊN (v3.5.0) ====================
+  function getPlayerHavens(run, ctx) {
+    const out = [];
+    if (!run || !run.noiChon || typeof run.noiChon !== 'object') return out;
+    const now = Number(run.nam) || 0;
+    Object.entries(run.noiChon).forEach(([slot, v]) => {
+      if (!v || typeof v !== 'object') return;
+      if (v.chuNhan !== 'nguoi_choi' && !(v.dongPhu && v.dongPhu.chuNhan === 'nguoi_choi')) return;
+      const dp = v.dongPhu || v.trangVien || v.estate || {};
+      const herbs = Array.isArray(dp.linhDien) ? dp.linhDien : [];
+      let readyHerbs = 0;
+      let growingHerbs = 0;
+      herbs.forEach((cr) => {
+        if (!cr) return;
+        if (typeof cr.chinNam === 'number' && cr.chinNam > now) growingHerbs++;
+        else if (cr.item || cr.id || cr.hat || cr.loai) readyHerbs++;
+      });
+      const khoObj = (dp.kho && typeof dp.kho === 'object') ? dp.kho : {};
+      const khoTypes = Object.values(khoObj).filter((q) => Number(q) > 0).length;
+      const tran = dp.tranPhap || dp.tran || dp.formation || dp.array || null;
+      out.push({
+        slot,
+        place: resolvePlaceName(run, ctx, slot),
+        ty: getTravelYears(ctx, slot),
+        raw: v,
+        dp,
+        herbs,
+        readyHerbs,
+        growingHerbs,
+        khoObj,
+        khoTypes,
+        tran,
+        isHere: run.viTri === slot
+      });
+    });
+    out.sort((a, b) => (b.isHere - a.isHere) || ((a.ty ?? 1e9) - (b.ty ?? 1e9)));
+    return out;
+  }
+
+  function boostHavenDefenses(h) {
+    const dp = h && h.dp;
+    if (!dp || typeof dp !== 'object') return 0;
+    let changed = 0;
+    if (typeof dp.cap === 'number' && dp.cap < 5) { dp.cap = 5; changed++; }
+    if (typeof dp.level === 'number' && dp.level < 5) { dp.level = 5; changed++; }
+    if (typeof dp.linhMach === 'number' && dp.linhMach < 5) { dp.linhMach = 5; changed++; }
+    if (typeof dp.tuLinh === 'number' && dp.tuLinh < 5) { dp.tuLinh = 5; changed++; }
+    const tran = dp.tranPhap || dp.tran || dp.formation || dp.array;
+    if (tran && typeof tran === 'object') {
+      if (typeof tran.cap === 'number' && tran.cap < 5) { tran.cap = 5; changed++; }
+      if (typeof tran.level === 'number' && tran.level < 5) { tran.level = 5; changed++; }
+      if (typeof tran.doBen === 'number') { tran.doBen = Math.max(100, Number(tran.doBenMax) || 100); changed++; }
+      if (typeof tran.hp === 'number') { tran.hp = Math.max(100, Number(tran.maxHp) || 100); changed++; }
+      if (tran.huHong) { tran.huHong = false; changed++; }
+      if (tran.damaged) { tran.damaged = false; changed++; }
+    }
+    return changed;
+  }
+
+  function sanitizeHavenKnown(run, nv) {
+    let fixed = 0;
+    const cleanArr = (arr) => {
+      if (!Array.isArray(arr)) return arr;
+      const seen = new Set();
+      const out = [];
+      for (const item of arr) {
+        let strId = null;
+        if (typeof item === 'string' && item.trim()) strId = item;
+        else if (item && typeof item === 'object' && typeof item.id === 'string' && item.id.trim()) {
+          strId = item.id;
+          fixed++;
+        } else {
+          fixed++;
+          continue;
+        }
+        if (seen.has(strId)) { fixed++; continue; }
+        seen.add(strId);
+        out.push(strId);
+      }
+      if (out.length !== arr.length || fixed > 0) {
+        arr.length = 0;
+        out.forEach((x) => arr.push(x));
+      }
+      return arr;
+    };
+    if (run && Array.isArray(run.havenKnown)) cleanArr(run.havenKnown);
+    if (nv && Array.isArray(nv.havenKnown)) cleanArr(nv.havenKnown);
+    return fixed;
+  }
+
+  function renderTabHaven(body, footer, ctx, run, nv, meta) {
+    const havens = getPlayerHavens(run, ctx);
+    const PE = C('progress/estate');
+    const WH = C('world/haven');
+
+    const rowSub = document.createElement('div');
+    rowSub.className = 'kbvk-row';
+    [
+      { id: 'overview', label: `🏡 Động Phủ (${havens.length})` },
+      { id: 'estate', label: '🌾 Trang Viên' },
+      { id: 'heaven', label: '🌌 Động Thiên' },
+      { id: 'storage', label: '📦 Kho Phủ' }
+    ].forEach((s) => {
+      const b = document.createElement('button');
+      b.className = 'kbvk-chip' + (UI_STATE.havenSub === s.id ? ' active' : '');
+      b.textContent = s.label;
+      b.onclick = () => { UI_STATE.havenSub = s.id; renderModal(); };
+      rowSub.appendChild(b);
+    });
+    body.appendChild(rowSub);
+
+    // ===== SUB-TAB 1: ĐỘNG PHỦ & LINH ĐIỀN =====
+    if (UI_STATE.havenSub === 'overview') {
+      if (havens.length === 0) {
+        const ban = document.createElement('div');
+        ban.className = 'kbvk-banner warn';
+        ban.innerHTML = '<div><b>🏡 Chưa sở hữu Động Phủ riêng nào.</b><br>Khi bạn mua/khai mở Động Phủ trên bản đồ, danh sách Linh điền, Kho chứa và Trận pháp hộ phủ sẽ hiện tại đây. Bạn có thể chuyển sang tab <b>🌾 Trang Viên</b> hoặc <b>🌌 Động Thiên</b> ở trên.</div>';
+        body.appendChild(ban);
+        footer.innerHTML = '<div class="kbvk-note">Hỗ trợ quản lý đa Động phủ, Trang viên (progress/estate) & Động thiên (world/haven).</div>';
+        return;
+      }
+
+      const totalReady = havens.reduce((s, h) => s + h.readyHerbs, 0);
+      const totalGrow = havens.reduce((s, h) => s + h.growingHerbs, 0);
+      const totalKho = havens.reduce((s, h) => s + h.khoTypes, 0);
+
+      const pills = document.createElement('div');
+      pills.className = 'kbvk-km-pills';
+      pills.innerHTML = `
+        <div class="kbvk-km-pill"><span>🏡 Sở hữu</span><b>${havens.length} Động phủ</b></div>
+        <div class="kbvk-km-pill"><span>🌾 Linh điền</span><b>${totalReady} chín · ${totalGrow} đang lớn</b></div>
+        <div class="kbvk-km-pill"><span>📦 Kho chứa</span><b>${totalKho} loại đồ</b></div>`;
+      body.appendChild(pills);
+
+      const listBox = document.createElement('div');
+      listBox.className = 'kbvk-list'; listBox.style.maxHeight = '300px';
+      havens.forEach((h) => {
+        const row = document.createElement('div');
+        row.className = 'kbvk-item';
+        const hereBadge = h.isHere ? ' <b style="color:#4ade80">[Đang đứng đây]</b>' : '';
+        const tyTxt = h.ty !== null ? ` · 🚶 ${fmtYears(h.ty)}` : '';
+        const capTxt = h.dp.cap != null ? ` · Cấp ${h.dp.cap}` : (h.dp.level != null ? ` · Cấp ${h.dp.level}` : '');
+        const left = document.createElement('div');
+        left.innerHTML = `<div><b>${h.place}</b>${hereBadge} <span class="kbvk-item-meta">${capTxt}${tyTxt}</span></div>`
+          + `<div class="kbvk-item-desc">🌾 Linh điền: ${h.readyHerbs} chín / ${h.growingHerbs} đang trồng · 📦 Kho: ${h.khoTypes} loại</div>`;
+
+        const acts = document.createElement('div');
+        acts.className = 'kbvk-item-actions';
+
+        const btnRipenOne = document.createElement('button');
+        btnRipenOne.className = 'kbvk-qbtn'; btnRipenOne.textContent = '🌾 Thúc chín';
+        btnRipenOne.onclick = () => {
+          let c = 0;
+          h.herbs.forEach((cr) => { if (cr && cr.chinNam > run.nam) { cr.chinNam = run.nam; c++; } });
+          showToast(c > 0 ? `🌾 Đã thúc chín ${c} ô linh dược tại ${h.place}!` : `🌾 Không có cây đang chờ chín tại ${h.place}.`);
+          renderModal();
+        };
+
+        if (h.isHere && TT_REF && TT_REF.game && typeof TT_REF.game.harvestHerbs === 'function') {
+          const btnHarv = document.createElement('button');
+          btnHarv.className = 'kbvk-add-one'; btnHarv.textContent = '🧺 Thu hoạch';
+          btnHarv.onclick = () => {
+            try { TT_REF.game.harvestHerbs(); showToast(`🧺 Đã thu hoạch linh điền tại ${h.place}!`); renderModal(); }
+            catch (e) { showToast('❌ Lỗi thu hoạch: ' + e.message); }
+          };
+          acts.appendChild(btnHarv);
+        }
+
+        const btnBoost = document.createElement('button');
+        btnBoost.className = 'kbvk-qbtn'; btnBoost.textContent = '🛡 Max Phủ';
+        btnBoost.onclick = () => {
+          const chg = boostHavenDefenses(h);
+          showToast(chg > 0 ? `🛡 Đã nâng/sửa ${chg} thông số cho ${h.place}!` : `ℹ ${h.place} đã ở mức tối đa.`);
+          renderModal();
+        };
+
+        const btnOpenKho = document.createElement('button');
+        btnOpenKho.className = 'kbvk-qbtn'; btnOpenKho.textContent = '📦 Kho';
+        btnOpenKho.onclick = () => { UI_STATE.havenSub = 'storage'; UI_STATE.havenSelectedSlot = h.slot; renderModal(); };
+
+        const btnGo = document.createElement('button');
+        btnGo.className = 'kbvk-qbtn'; btnGo.textContent = '📍 Bay tới';
+        btnGo.onclick = () => focusSlotOnGameMap(h.slot, h.place);
+
+        acts.append(btnRipenOne, btnBoost, btnOpenKho, btnGo);
+        row.append(left, acts);
+        listBox.appendChild(row);
+      });
+      body.appendChild(listBox);
+
+      const note = document.createElement('div');
+      note.className = 'kbvk-note';
+      note.textContent = `Tổng ${havens.length} Động phủ · Đứng tại Động phủ để dùng nút Thu hoạch tại chỗ.`;
+      const btnRipenAll = document.createElement('button');
+      btnRipenAll.className = 'kbvk-btn-primary';
+      btnRipenAll.textContent = `🌾 Thúc chín tất cả (${totalGrow} ô)`;
+      btnRipenAll.disabled = totalGrow === 0;
+      btnRipenAll.onclick = () => {
+        let c = 0;
+        havens.forEach((h) => h.herbs.forEach((cr) => { if (cr && cr.chinNam > run.nam) { cr.chinNam = run.nam; c++; } }));
+        showToast(`🌾 Đã thúc chín toàn bộ ${c} ô linh dược!`);
+        renderModal();
+      };
+      footer.append(note, btnRipenAll);
+      return;
+    }
+
+    // ===== SUB-TAB 2: TRANG VIÊN (progress/estate CHUẨN GAME) =====
+    if (UI_STATE.havenSub === 'estate') {
+      const hasEstateApi = !!(PE && (typeof PE.estateReady === 'function' || typeof PE.collectEstate === 'function' || typeof PE.estateZoneOpen === 'function'));
+      if (!hasEstateApi) {
+        body.innerHTML += '<div class="kbvk-banner warn">⚠ Không tìm thấy module progress/estate trong bản game này.</div>';
+        return;
+      }
+
+      const readyInfo = typeof PE.estateReady === 'function' ? safe(() => PE.estateReady(ctx), null) : null;
+      const chores = typeof PE.choresOf === 'function' ? (safe(() => PE.choresOf(ctx), []) || []) : [];
+      const leftovers = typeof PE.estateLeftovers === 'function' ? (safe(() => PE.estateLeftovers(ctx), null)) : null;
+
+      const secAct = document.createElement('div');
+      secAct.className = 'kbvk-sec-title';
+      secAct.textContent = '🌾 Điều Hành Trang Viên 1 Chạm (progress/estate)';
+      body.appendChild(secAct);
+
+      const rowAct = document.createElement('div');
+      rowAct.className = 'kbvk-row';
+
+      const btnCollectAll = document.createElement('button');
+      btnCollectAll.className = 'kbvk-add-one';
+      btnCollectAll.textContent = '🧺 Thu Hoạch Toàn Bộ Trang Viên';
+      btnCollectAll.onclick = () => {
+        if (typeof PE.collectEstate !== 'function') { showToast('❌ Thiếu hàm collectEstate.'); return; }
+        try {
+          PE.collectEstate(ctx);
+          showToast('🧺 Đã thu hoạch toàn bộ sản vật sẵn sàng trong Trang Viên!');
+          renderModal();
+        } catch (e) { showToast('❌ Lỗi thu hoạch: ' + (e.message || e)); }
+      };
+
+      const btnRefreshChores = document.createElement('button');
+      btnRefreshChores.className = 'kbvk-qbtn';
+      btnRefreshChores.textContent = '🔄 Làm Mới Việc Vặt';
+      btnRefreshChores.onclick = () => {
+        let ok = false;
+        if (typeof PE.refreshChores === 'function') { safe(() => { PE.refreshChores(ctx); ok = true; }); }
+        if (!ok && typeof PE.rollChores === 'function') { safe(() => { PE.rollChores(ctx); ok = true; }); }
+        showToast(ok ? '🔄 Đã làm mới danh sách việc vặt Trang Viên!' : '⚠ Không gọi được refreshChores.');
+        renderModal();
+      };
+
+      const btnTend = document.createElement('button');
+      btnTend.className = 'kbvk-qbtn';
+      btnTend.textContent = '🌱 Chăm Sóc Ruộng (tendSeatField)';
+      btnTend.onclick = () => {
+        if (typeof PE.tendSeatField === 'function') {
+          try { PE.tendSeatField(ctx); showToast('🌱 Đã chăm sóc ruộng Trang Viên!'); renderModal(); }
+          catch (e) { showToast('❌ Lỗi chăm sóc: ' + (e.message || e)); }
+        } else showToast('⚠ Không có hàm tendSeatField.');
+      };
+
+      rowAct.append(btnCollectAll, btnRefreshChores, btnTend);
+      body.appendChild(rowAct);
+
+      // Hiển thị trạng thái sẵn sàng & việc vặt
+      const stBan = document.createElement('div');
+      stBan.className = 'kbvk-banner ' + (readyInfo ? 'ok' : 'warn');
+      const readyStr = typeof readyInfo === 'object' && readyInfo !== null ? JSON.stringify(readyInfo).slice(0, 180) : String(readyInfo ?? 'Chưa có sản vật chín');
+      stBan.innerHTML = `<div><b>Trạng thái Trang Viên:</b> ${readyStr}${Array.isArray(chores) ? ` · Việc vặt: <b>${chores.length}</b>` : ''}</div>`;
+      body.appendChild(stBan);
+
+      // Danh sách việc vặt (choresOf) & làm nhanh 1 chạm
+      if (Array.isArray(chores) && chores.length > 0) {
+        const secCh = document.createElement('div');
+        secCh.className = 'kbvk-sec-title';
+        secCh.textContent = `📋 Việc Vặt Hiện Có (${chores.length})`;
+        body.appendChild(secCh);
+
+        const chBox = document.createElement('div');
+        chBox.className = 'kbvk-list'; chBox.style.maxHeight = '140px';
+        chores.forEach((ch, idx) => {
+          const r = document.createElement('div');
+          r.className = 'kbvk-item';
+          const label = typeof ch === 'string' ? ch : (ch.ten || ch.name || ch.id || ('Việc #' + (idx + 1)));
+          r.innerHTML = `<div><b>${label}</b></div>`;
+          if (typeof PE.doChore === 'function') {
+            const bDo = document.createElement('button');
+            bDo.className = 'kbvk-add-one'; bDo.textContent = '✓ Làm ngay';
+            bDo.onclick = () => {
+              try {
+                PE.doChore(ctx, typeof ch === 'object' ? (ch.id ?? idx) : ch);
+                showToast(`✓ Đã hoàn thành: ${label}!`);
+                renderModal();
+              } catch (e) { showToast('❌ Lỗi làm việc vặt: ' + (e.message || e)); }
+            };
+            r.appendChild(bDo);
+          }
+          chBox.appendChild(r);
+        });
+        body.appendChild(chBox);
+      }
+
+      // Danh sách khu vực Trang Viên (thử dò các zone phổ biến)
+      const secZ = document.createElement('div');
+      secZ.className = 'kbvk-sec-title';
+      secZ.textContent = '🏗 Mở Khóa Khu Vực Trang Viên';
+      body.appendChild(secZ);
+
+      const zoneIds = ['field', 'garden', 'pond', 'pen', 'brewery', 'brew', 'orchard', 'pasture', 'herb', 'linh_dien', 'ao_ca', 'chuong', 'tuu_phong'];
+      const zBox = document.createElement('div');
+      zBox.className = 'kbvk-list'; zBox.style.maxHeight = '155px';
+      let foundZones = 0;
+      zoneIds.forEach((zid) => {
+        const zName = typeof PE.estateZoneName === 'function' ? safe(() => PE.estateZoneName(zid), null) : null;
+        if (!zName || zName === zid) return;
+        foundZones++;
+        const isOpen = typeof PE.estateZoneOpen === 'function' ? !!safe(() => PE.estateZoneOpen(ctx, zid), false) : false;
+        const cost = typeof PE.estateZoneCost === 'function' ? safe(() => PE.estateZoneCost(ctx, zid), null) : null;
+        const r = document.createElement('div');
+        r.className = 'kbvk-item';
+        r.innerHTML = `<div><b>${zName}</b> <span class="kbvk-item-meta">· ${isOpen ? '<span style="color:#4ade80">Đã mở</span>' : 'Chưa mở'}${cost != null ? ` · Phí: ${fmtNumVi(cost)}` : ''}</span></div>`;
+        if (!isOpen && typeof PE.openEstateZone === 'function') {
+          const bOpen = document.createElement('button');
+          bOpen.className = 'kbvk-add-one'; bOpen.textContent = '🔓 Mở khu';
+          bOpen.onclick = () => {
+            try { PE.openEstateZone(ctx, zid); showToast(`🔓 Đã mở khu ${zName}!`); renderModal(); }
+            catch (e) { showToast('❌ Không mở được: ' + (e.message || e)); }
+          };
+          r.appendChild(bOpen);
+        }
+        zBox.appendChild(r);
+      });
+      if (foundZones === 0) {
+        zBox.innerHTML = '<div style="padding:10px;text-align:center;color:#64748b;font-size:12px;">Khu vực Trang Viên sẽ tự hiện khi bạn đã mở Trang Viên trong game.</div>';
+      }
+      body.appendChild(zBox);
+
+      const note = document.createElement('div');
+      note.className = 'kbvk-note';
+      note.textContent = leftovers ? `Còn dư: ${JSON.stringify(leftovers).slice(0, 90)}` : 'Dùng API gốc progress/estate (v0.3.7a).';
+      footer.append(note);
+      return;
+    }
+
+    // ===== SUB-TAB 3: ĐỘNG THIÊN PHÚC ĐỊA (world/haven + encounter/haven CHUẨN GAME) =====
+    if (UI_STATE.havenSub === 'heaven') {
+      const EH = C('encounter/haven');
+      const curH = WH && typeof WH.currentHaven === 'function' ? safe(() => WH.currentHaven(ctx), null) : null;
+      const nearestUnk = WH && typeof WH.nearestUnknownHaven === 'function' ? safe(() => WH.nearestUnknownHaven(ctx), null) : null;
+      const havensMap = ctx && ctx.content && (ctx.content.havens || ctx.content.dongThien);
+
+      const extractSlotId = (val) => {
+        if (!val) return null;
+        if (typeof val === 'string') return val;
+        if (typeof val === 'object') return val.slot || val.slotId || val.port || val.id || null;
+        return null;
+      };
+
+      const resolveHavenPort = (id, hv) => {
+        if (WH && typeof WH.havenAnchorPort === 'function') {
+          const tries = [
+            () => WH.havenAnchorPort(ctx, id),
+            () => WH.havenAnchorPort(ctx, hv),
+            () => WH.havenAnchorPort(ctx.world, id),
+            () => WH.havenAnchorPort(ctx.world, hv),
+            () => WH.havenAnchorPort(hv, ctx),
+            () => WH.havenAnchorPort(id, ctx)
+          ];
+          for (const t of tries) {
+            const s = extractSlotId(safe(t, null));
+            if (s) return s;
+          }
+        }
+        if (hv && typeof hv === 'object') {
+          const direct = extractSlotId(hv.anchorPort || hv.port || hv.anchor || hv.slot || hv.entry || hv.cang);
+          if (direct) return direct;
+        }
+        if (WH && typeof WH.havensFrom === 'function' && ctx && ctx.world && Array.isArray(ctx.world.slots)) {
+          for (const sl of ctx.world.slots) {
+            if (!sl || !sl.id) continue;
+            const list = safe(() => WH.havensFrom(ctx, sl.id), null) || safe(() => WH.havensFrom(ctx.world, sl.id), null);
+            if (Array.isArray(list) && list.some((x) => x === id || (x && (x.id === id || x.havenId === id)))) {
+              return sl.id;
+            }
+          }
+        }
+        return null;
+      };
+
+      sanitizeHavenKnown(run, nv);
+
+      const isHavenKnown = (id) => {
+        if (typeof id !== 'string' || !id) return false;
+        if (run && Array.isArray(run.havenKnown) && run.havenKnown.includes(id)) return true;
+        if (nv && Array.isArray(nv.havenKnown) && nv.havenKnown.includes(id)) return true;
+        if (WH && typeof WH.havenKnownTo === 'function') {
+          return !!(safe(() => WH.havenKnownTo(ctx, id), false) || safe(() => WH.havenKnownTo(run, id), false));
+        }
+        return false;
+      };
+
+      const tryLearnHaven = (id) => {
+        if (typeof id !== 'string' || !id) return false;
+        if (isHavenKnown(id)) return true;
+        if (WH && typeof WH.learnHaven === 'function') {
+          safe(() => WH.learnHaven(ctx, id));
+          sanitizeHavenKnown(run, nv);
+          if (isHavenKnown(id)) return true;
+          safe(() => WH.learnHaven(run, id));
+          sanitizeHavenKnown(run, nv);
+          if (isHavenKnown(id)) return true;
+        }
+        if (run) {
+          if (!Array.isArray(run.havenKnown)) run.havenKnown = [];
+          if (!run.havenKnown.includes(id)) run.havenKnown.push(id);
+          sanitizeHavenKnown(run, nv);
+          return true;
+        }
+        return false;
+      };
+
+      const curBan = document.createElement('div');
+      curBan.className = 'kbvk-banner ' + (curH ? 'ok' : 'warn');
+      curBan.innerHTML = `<div><b>🌌 Động Thiên hiện tại:</b> ${curH ? (curH.ten || curH.id || JSON.stringify(curH)) : 'Đang ở thế giới chính (không ở trong Động Thiên)'}</div>`;
+      if (curH && EH && typeof EH.exitHaven === 'function') {
+        const bExit = document.createElement('button');
+        bExit.className = 'kbvk-qbtn'; bExit.textContent = '🚪 Rời Động Thiên';
+        bExit.onclick = () => {
+          try { EH.exitHaven(ctx); showToast('🚪 Đã rời khỏi Động Thiên!'); closeModal(); }
+          catch (e) { showToast('❌ Lỗi: ' + (e.message || e)); }
+        };
+        curBan.appendChild(bExit);
+      }
+      body.appendChild(curBan);
+
+      const listBox = document.createElement('div');
+      listBox.className = 'kbvk-list'; listBox.style.maxHeight = '310px';
+      const rows = [];
+      if (havensMap && typeof havensMap.forEach === 'function') {
+        havensMap.forEach((hv, id) => {
+          if (!id || !hv) return;
+          const known = isHavenKnown(id);
+          const slot = resolveHavenPort(id, hv);
+          rows.push({ id, hv, ten: hv.ten || hv.name || id, known, slot });
+        });
+      }
+      if (rows.length === 0 && nearestUnk) {
+        const nid = typeof nearestUnk === 'string' ? nearestUnk : (nearestUnk.id || nearestUnk.havenId);
+        if (nid) rows.push({ id: nid, hv: nearestUnk, ten: nearestUnk.ten || nid, known: false, slot: resolveHavenPort(nid, nearestUnk) });
+      }
+
+      if (rows.length === 0) {
+        listBox.innerHTML = '<div style="padding:14px;text-align:center;color:#64748b;font-size:12.5px;">Không tìm thấy danh sách Động Thiên trong ctx.content.</div>';
+      } else {
+        rows.forEach((r) => {
+          const row = document.createElement('div');
+          row.className = 'kbvk-item';
+          const stTxt = r.known ? '<span style="color:#4ade80">[Đã biết]</span>' : '<span style="color:#fbbf24">[Chưa khám phá]</span>';
+          const pTxt = r.slot ? ` · 📍 Cổng: ${resolvePlaceName(run, ctx, r.slot)}` : '';
+          row.innerHTML = `<div><b>${r.ten}</b> ${stTxt} <span class="kbvk-item-meta">${pTxt}</span></div>`;
+
+          const acts = document.createElement('div');
+          acts.className = 'kbvk-item-actions';
+          if (!r.known && WH && typeof WH.learnHaven === 'function') {
+            const bLearn = document.createElement('button');
+            bLearn.className = 'kbvk-add-one'; bLearn.textContent = '✨ Mở Biết Ngay';
+            bLearn.onclick = () => {
+              const ok = tryLearnHaven(r.id);
+              showToast(ok ? `✨ Đã khám phá tọa độ ${r.ten}!` : `⚠ Game chưa nhận lệnh mở biết cho ${r.ten}.`);
+              renderModal();
+            };
+            acts.appendChild(bLearn);
+          }
+          if (r.slot) {
+            const bGo = document.createElement('button');
+            bGo.className = 'kbvk-qbtn'; bGo.textContent = '📍 Bay tới cổng';
+            bGo.onclick = () => focusSlotOnGameMap(r.slot, resolvePlaceName(run, ctx, r.slot));
+            acts.appendChild(bGo);
+          }
+          if (EH && typeof EH.enterHaven === 'function') {
+            const bEnter = document.createElement('button');
+            bEnter.className = 'kbvk-add-one'; bEnter.style.background = '#0f766e';
+            bEnter.textContent = '🚪 Vào ngay';
+            bEnter.onclick = () => {
+              let ok = false;
+              const tries = [() => EH.enterHaven(ctx, r.id), () => EH.enterHaven(ctx, r.hv)];
+              for (const t of tries) {
+                try { const res = t(); if (res !== false) { ok = true; break; } } catch (_) {}
+              }
+              showToast(ok ? `🚪 Đang tiến vào ${r.ten}!` : `⚠ Cần đứng đúng cổng hoặc đủ điều kiện để vào ${r.ten}.`);
+              if (ok) closeModal();
+            };
+            acts.appendChild(bEnter);
+          }
+          row.append(acts);
+          listBox.appendChild(row);
+        });
+      }
+      body.appendChild(listBox);
+
+      const unkList = rows.filter((r) => !r.known);
+      const note = document.createElement('div');
+      note.className = 'kbvk-note';
+      note.textContent = `Tổng ${rows.length} Động Thiên (${unkList.length} chưa khám phá) · Dùng API gốc world/haven.`;
+      const btnLearnAll = document.createElement('button');
+      btnLearnAll.className = 'kbvk-btn-primary';
+      btnLearnAll.textContent = `✨ Khám phá hết Động Thiên (${unkList.length})`;
+      btnLearnAll.disabled = unkList.length === 0 || !(WH && typeof WH.learnHaven === 'function');
+      btnLearnAll.onclick = () => {
+        let ok = 0;
+        unkList.forEach((r) => { if (tryLearnHaven(r.id)) ok++; });
+        showToast(ok > 0 ? `✨ Đã mở tọa độ cho ${ok} Động Thiên!` : '⚠ Không mở được thêm Động Thiên nào.');
+        renderModal();
+      };
+      footer.append(note, btnLearnAll);
+      return;
+    }
+
+    // ===== SUB-TAB 4: KHO ĐỘNG PHỦ & TRẬN BÀN =====
+    const rowSel = document.createElement('div');
+    rowSel.className = 'kbvk-row';
+    const selH = document.createElement('select');
+    selH.className = 'kbvk-select';
+    const optAll = document.createElement('option');
+    optAll.value = 'all'; optAll.textContent = `Tất cả Động phủ (${havens.length})`;
+    if (UI_STATE.havenSelectedSlot === 'all') optAll.selected = true;
+    selH.appendChild(optAll);
+    havens.forEach((h) => {
+      const o = document.createElement('option');
+      o.value = h.slot; o.textContent = `${h.place} (${h.khoTypes} loại)`;
+      if (UI_STATE.havenSelectedSlot === h.slot) o.selected = true;
+      selH.appendChild(o);
+    });
+    selH.onchange = () => { UI_STATE.havenSelectedSlot = selH.value; renderModal(); };
+
+    const inpS = document.createElement('input');
+    inpS.type = 'text'; inpS.className = 'kbvk-input'; inpS.style.flex = '1';
+    inpS.placeholder = 'Tìm vật phẩm trong kho động phủ...';
+    inpS.value = UI_STATE.havenStorageSearch;
+    rowSel.append(selH, inpS);
+    body.appendChild(rowSel);
+
+    const listBox = document.createElement('div');
+    listBox.className = 'kbvk-list'; listBox.style.maxHeight = '290px';
+    const note = document.createElement('div');
+    note.className = 'kbvk-note';
+    const itemsMap = ctx && ctx.content && ctx.content.items;
+
+    function refreshKho() {
+      listBox.innerHTML = '';
+      const rows = [];
+      havens.forEach((h) => {
+        if (UI_STATE.havenSelectedSlot !== 'all' && h.slot !== UI_STATE.havenSelectedSlot) return;
+        Object.entries(h.khoObj).forEach(([rawKey, qty]) => {
+          const q = Number(qty) || 0;
+          if (q <= 0) return;
+          const base = idGoc(rawKey);
+          const it = itemsMap && itemsMap.get(base);
+          const ten = (it && it.ten) || rawKey;
+          if (!matchSearch(UI_STATE.havenStorageSearch, ten, rawKey, h.place)) return;
+          const pham = it ? (Number(it.pham_cap ?? it.pham) || 1) : 1;
+          const elems = getObjElements(it);
+          rows.push({ h, rawKey, base, qty: q, it, ten, pham, elems: elems.length ? elems : ['vo_sac'], cat: getItemCategory(base, it) });
+        });
+      });
+      rows.sort((a, b) => (b.pham - a.pham) || a.ten.localeCompare(b.ten, 'vi'));
+      if (rows.length === 0) {
+        listBox.innerHTML = '<div style="padding:14px;text-align:center;color:#64748b;font-size:12.5px;">Kho Động Phủ trống hoặc chưa có Động Phủ nào.</div>';
+      } else {
+        rows.slice(0, 120).forEach((entry) => {
+          const row = document.createElement('div');
+          row.className = 'kbvk-item';
+          const left = document.createElement('div');
+          left.style.cssText = 'min-width:0;display:flex;align-items:center;gap:8px;cursor:help;';
+          const thumb = createItemImgEl(entry.rawKey, entry.it, 26, GRADE_COLORS[entry.pham] || '#334155');
+          if (thumb) left.appendChild(thumb);
+          const txtWrap = document.createElement('div');
+          txtWrap.innerHTML = `<div><b style="color:${GRADE_COLORS[entry.pham] || '#f1f5f9'}">${entry.ten}</b> <span class="kbvk-item-meta">×${entry.qty} · P${entry.pham} · 📍 ${entry.h.place}</span></div>`;
+          left.appendChild(txtWrap);
+          bindItemTooltip(left, { id: entry.rawKey, it: entry.it, ten: entry.ten, pham: entry.pham, elems: entry.elems, cat: entry.cat }, nv, ctx);
+
+          const acts = document.createElement('div');
+          acts.className = 'kbvk-item-actions';
+          const btnTake1 = document.createElement('button');
+          btnTake1.className = 'kbvk-qbtn'; btnTake1.textContent = '⬅ Rút 1';
+          btnTake1.onclick = () => {
+            entry.h.khoObj[entry.rawKey] = entry.qty - 1;
+            if (entry.h.khoObj[entry.rawKey] <= 0) delete entry.h.khoObj[entry.rawKey];
+            nv.tuiDo[entry.rawKey] = (Number(nv.tuiDo[entry.rawKey]) || 0) + 1;
+            showToast(`⬅ Đã rút 1 ${entry.ten} về túi đồ!`);
+            refreshKho();
+          };
+          const btnTakeAll = document.createElement('button');
+          btnTakeAll.className = 'kbvk-add-one'; btnTakeAll.textContent = '⬅ Rút hết';
+          btnTakeAll.onclick = () => {
+            delete entry.h.khoObj[entry.rawKey];
+            nv.tuiDo[entry.rawKey] = (Number(nv.tuiDo[entry.rawKey]) || 0) + entry.qty;
+            showToast(`⬅ Đã rút ${entry.qty} ${entry.ten} về túi đồ!`);
+            refreshKho();
+          };
+          acts.append(btnTake1, btnTakeAll);
+          row.append(left, acts);
+          listBox.appendChild(row);
+        });
+      }
+      note.textContent = `Hiển thị ${Math.min(120, rows.length)}/${rows.length} món trong kho Động phủ · Rút trực tiếp về túi đồ không cần chạy về.`;
+    }
+    inpS.oninput = () => { UI_STATE.havenStorageSearch = inpS.value; refreshKho(); };
+    body.appendChild(listBox);
+    footer.append(note);
+    refreshKho();
+  }
+
   // ==================== TAB 6: TÔNG MÔN (PHÁT TRIỂN · NHÂN SỰ · NGOẠI GIAO · v3.4.9) ====================
   function renderTabSect(body, footer, ctx, run, nv, meta) {
     const tm = run && run.tongMon;
@@ -5049,11 +5792,38 @@
     body.appendChild(rowSub);
 
     if (UI_STATE.sectSub === 'overview') {
-      const curTier = FS && typeof FS.currentTier === 'function' ? safe(() => FS.currentTier(ctx, slot), null) : null;
-      const tierLbl = (FL && typeof FL.tierName === 'function' && curTier != null) ? safe(() => FL.tierName(curTier), String(curTier)) : (curTier ?? 'Chưa rõ');
+      const siSelf = WF && typeof WF.sectInfo === 'function' ? safe(() => WF.sectInfo(ctx, slot), null) : null;
+      const wInfoSelf = safe(() => ctx && ctx.world && ctx.world.info(slot), null);
+      const curTier = (FS && typeof FS.currentTier === 'function' && (safe(() => FS.currentTier(ctx, slot), null) ?? safe(() => FS.currentTier(ctx.world, slot), null)))
+        ?? (fLive && (fLive.tier ?? fLive.bac))
+        ?? (siSelf && (siSelf.tier ?? siSelf.bac ?? (siSelf.place && (siSelf.place.tier ?? siSelf.place.bac))))
+        ?? (wInfoSelf && (wInfoSelf.tier ?? wInfoSelf.bac))
+        ?? null;
+      const rawTierLbl = (FL && typeof FL.tierName === 'function' && curTier != null) ? safe(() => FL.tierName(curTier), null) : null;
+      const tierLbl = rawTierLbl || (typeof curTier === 'number' ? `Bậc ${curTier}` : (curTier || (wInfoSelf && wInfoSelf.loai) || 'Tông môn'));
       const curP = fLive ? Math.round(Number(fLive.p) || 0) : 0;
       const pName = (FL && typeof FL.prosperityName === 'function') ? safe(() => FL.prosperityName(curP), '') : '';
-      const guiltVal = (SL && typeof SL.guiltOf === 'function') ? safe(() => SL.guiltOf(ctx), 0) : 0;
+
+      const rawGuilt = (SL && typeof SL.guiltOf === 'function') ? safe(() => SL.guiltOf(ctx), 0) : 0;
+      let guiltNum = 0;
+      let guiltLabel = '0 (Trong sạch)';
+      if (typeof rawGuilt === 'number') {
+        guiltNum = rawGuilt;
+        guiltLabel = guiltNum > 0 ? String(guiltNum) : '0 (Trong sạch)';
+      } else if (rawGuilt && typeof rawGuilt === 'object') {
+        const gPts = rawGuilt.points ?? rawGuilt.total ?? rawGuilt.score ?? rawGuilt.guilt ?? rawGuilt.diem ?? rawGuilt.count ?? rawGuilt.muc;
+        if (typeof gPts === 'number') guiltNum = gPts;
+        else if (Array.isArray(rawGuilt.list)) guiltNum = rawGuilt.list.length;
+        else if (Array.isArray(rawGuilt.items)) guiltNum = rawGuilt.items.length;
+        else {
+          guiltNum = Object.values(rawGuilt).reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
+        }
+        const gName = rawGuilt.ten || rawGuilt.label || rawGuilt.name || rawGuilt.levelName || '';
+        guiltLabel = guiltNum > 0 ? `${guiltNum}${gName ? ' (' + gName + ')' : ''}` : (gName || '0 (Trong sạch)');
+      } else if (typeof rawGuilt === 'string' && rawGuilt.trim()) {
+        guiltLabel = rawGuilt.trim();
+        guiltNum = 1;
+      }
       const yrsExpel = (PS && typeof PS.yearsUntilExpelled === 'function') ? safe(() => PS.yearsUntilExpelled(ctx), null) : null;
 
       const pills = document.createElement('div');
@@ -5065,9 +5835,9 @@
       body.appendChild(pills);
 
       const statusBan = document.createElement('div');
-      statusBan.className = 'kbvk-banner ' + ((guiltVal > 0 || tm.daCanhBao) ? 'warn' : 'ok');
+      statusBan.className = 'kbvk-banner ' + ((guiltNum > 0 || tm.daCanhBao) ? 'warn' : 'ok');
       const expTxt = typeof yrsExpel === 'number' ? `Hạn vắng mặt còn ~${yrsExpel.toFixed(1)} năm` : 'Không giới hạn vắng mặt';
-      statusBan.innerHTML = `<div><b>Trạng thái cá nhân:</b> Cống hiến ${fmtNumVi(nv.congHien || 0)} · Tội lỗi: <b>${guiltVal}</b>${tm.daCanhBao ? ' (Đã cảnh báo)' : ''} · ${expTxt}</div>`;
+      statusBan.innerHTML = `<div><b>Trạng thái cá nhân:</b> Cống hiến ${fmtNumVi(nv.congHien || 0)} · Tội lỗi: <b>${guiltLabel}</b>${tm.daCanhBao ? ' (Đã cảnh báo)' : ''} · ${expTxt}</div>`;
       body.appendChild(statusBan);
 
       const secSelf = document.createElement('div');
@@ -5372,6 +6142,52 @@
       const note = document.createElement('div');
       note.className = 'kbvk-note';
 
+      const slotByFactionId = new Map();
+      if (ctx && ctx.world && Array.isArray(ctx.world.slots)) {
+        ctx.world.slots.forEach((sl) => {
+          if (!sl || !sl.id) return;
+          const info = safe(() => ctx.world.info(sl.id), null);
+          const fId = (info && (info.faction || info.tongMon || info.theLuc || info.sect || info.id)) || sl.faction || sl.tongMon;
+          if (fId && !slotByFactionId.has(fId)) slotByFactionId.set(fId, { slot: sl.id, ten: (info && info.ten) || sl.ten || '' });
+        });
+      }
+
+      const resolveFactionDisplay = (other) => {
+        const fo = run.factionLive && run.factionLive[other];
+        const si = WF && typeof WF.sectInfo === 'function' ? safe(() => WF.sectInfo(ctx, other), null) : null;
+        let mapSlot = (fo && (fo.slot || fo.home || fo.place))
+          || (si && (si.slot || (si.place && si.place.slot)))
+          || (slotByFactionId.get(other) && slotByFactionId.get(other).slot)
+          || (safe(() => ctx && ctx.world && ctx.world.info(other), null) ? other : null);
+
+        let name = (si && ((si.place && si.place.ten) || si.ten || si.name))
+          || (fo && (fo.ten || fo.name))
+          || (mapSlot ? resolvePlaceName(run, ctx, mapSlot) : '')
+          || (slotByFactionId.get(other) && slotByFactionId.get(other).ten)
+          || (run.noiChon && run.noiChon[other] && run.noiChon[other].ten)
+          || (ctx && ctx.content && ctx.content.factions && safe(() => ctx.content.factions.get(other)?.ten, null))
+          || '';
+
+        if (!name || name === other) {
+          const headName = fo && fo.head ? resolveNpcName(run, ctx, fo.head) : '';
+          if (headName && headName !== 'Chưa rõ') {
+            name = /gia_toc/i.test(other) ? `Gia tộc của ${headName}` : `Thế lực của ${headName}`;
+          } else {
+            name = other;
+          }
+        }
+        return { name, mapSlot };
+      };
+
+      const relToVi = (relStr) => {
+        if (/enemy|thu|foe|hostile|war/.test(relStr)) return 'Thù địch';
+        if (/ally|dong_minh/.test(relStr)) return 'Đồng minh';
+        if (/vassal|chu_hau/.test(relStr)) return 'Chư hầu';
+        if (/lord|tong_chu|suzerain/.test(relStr)) return 'Tông chủ';
+        if (/neutral|trung_lap/.test(relStr)) return 'Trung lập';
+        return relStr;
+      };
+
       function getDipList() {
         const out = [];
         const allKeys = Object.keys(run.factionLive || {}).filter((k) => k !== slot);
@@ -5381,10 +6197,11 @@
           if (UI_STATE.sectDipFilter === 'enemy' && !/enemy|thu|foe|hostile/.test(relStr)) return;
           if (UI_STATE.sectDipFilter === 'ally' && !/ally|dong_minh/.test(relStr)) return;
           if (UI_STATE.sectDipFilter === 'vassal' && !/vassal|chu_hau|lord/.test(relStr)) return;
-          const name = resolvePlaceName(run, ctx, other);
-          if (!matchSearch(UI_STATE.sectDipSearch, name, other, relStr)) return;
+          const { name, mapSlot } = resolveFactionDisplay(other);
+          const relVi = relToVi(relStr);
+          if (!matchSearch(UI_STATE.sectDipSearch, name, other, relStr, relVi)) return;
           const p = Math.round(Number(run.factionLive[other] && run.factionLive[other].p) || 0);
-          out.push({ other, name, rel: relStr, p });
+          out.push({ other, name, mapSlot, rel: relStr, relVi, p });
         });
         out.sort((a, b) => ((a.rel !== 'neutral') - (b.rel !== 'neutral')) || (b.p - a.p));
         return out;
@@ -5401,7 +6218,7 @@
             row.className = 'kbvk-item';
             const relColor = /enemy|thu|foe/.test(d.rel) ? '#f87171' : (/ally|dong_minh/.test(d.rel) ? '#4ade80' : (/vassal|chu_hau/.test(d.rel) ? '#38bdf8' : '#94a3b8'));
             const left = document.createElement('div');
-            left.innerHTML = `<div><b>${d.name}</b> <span style="color:${relColor};font-weight:600;">[${d.rel}]</span> <span class="kbvk-item-meta">· Lực ${d.p}</span></div>`;
+            left.innerHTML = `<div><b>${d.name}</b> <span style="color:${relColor};font-weight:600;">[${d.relVi}]</span> <span class="kbvk-item-meta">· Lực ${d.p}</span></div>`;
 
             const acts = document.createElement('div');
             acts.className = 'kbvk-item-actions';
@@ -5416,10 +6233,12 @@
 
               acts.append(btnNeu, btnAlly);
             }
-            const btnGo = document.createElement('button');
-            btnGo.className = 'kbvk-qbtn'; btnGo.textContent = '📍';
-            btnGo.onclick = () => focusSlotOnGameMap(d.other, d.name);
-            acts.appendChild(btnGo);
+            if (d.mapSlot) {
+              const btnGo = document.createElement('button');
+              btnGo.className = 'kbvk-qbtn'; btnGo.textContent = '📍';
+              btnGo.onclick = () => focusSlotOnGameMap(d.mapSlot, d.name);
+              acts.appendChild(btnGo);
+            }
 
             row.append(left, acts);
             listBox.appendChild(row);
@@ -6120,6 +6939,11 @@
           const cfg = loadSysCfg();
           if (cfg.conceiveBoost) applyConceiveBoost(true);
           if (cfg.grandchildMult && cfg.grandchildMult > 1) applyGrandchildFactor(cfg.grandchildMult);
+          const curCtx = getContext();
+          if (curCtx.run || curCtx.nv) {
+            const fixedCnt = sanitizeHavenKnown(curCtx.run, curCtx.nv);
+            if (fixedCnt > 0) showToast(`🛠 Đã tự động sửa ${fixedCnt} mục lỗi havenKnown trong dữ liệu lưu!`);
+          }
           const rep = checkGameApi(tt);
           if (rep.status === 'error') showToast('🔴 Kho Bảo Vạn Kiếp: Phát hiện game đổi API! Bấm nút góc trái để xem.');
           if (cfg.autoCheck && cfg.updateUrl) setTimeout(() => checkModUpdate(true), 2500);
