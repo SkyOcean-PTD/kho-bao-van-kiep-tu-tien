@@ -2,7 +2,7 @@
   'use strict';
   const MOD_ID = 'bang_tu_tien_pham';
   const MOD_NAME = 'Kho Bảo Vạn Kiếp · All-in-One';
-  const MOD_VER = '3.4.6';
+  const MOD_VER = '3.4.7';
   const TARGET_GAME_VER = '0.3.6d';
   const TARGET_API_VER = 1;
   const CFG_KEY = 'mod:' + MOD_ID + ':sys_cfg';
@@ -1077,7 +1077,85 @@
     return { score, fitRoot };
   }
 
-  // ===== TOOLTIP NỔI CHI TIẾT VẬT PHẨM =====
+  // ===== ẢNH ICON VẬT PHẨM & TOOLTIP CHI TIẾT CHUẨN GAME (v3.4.7) =====
+  function getItemImgCandidates(id, it) {
+    const base = idGoc(id || '');
+    const slug = base.replace(/^item\./, '');
+    if (!slug) return [];
+    const loai = String((it && it.loai) || '').trim();
+    const cat = getItemCategory(base, it);
+    const cands = [];
+    const add = (p) => { if (p && !cands.includes(p)) cands.push(p); };
+
+    if (it && typeof it.img === 'string' && it.img) add(it.img);
+    if (it && typeof it.icon === 'string' && it.icon && /\.(webp|png|jpg|jpeg|svg)/i.test(it.icon)) add(it.icon);
+
+    if (loai === 'cong_phap' || cat === 'cong_phap') {
+      add(`img/chieu/rieng/${slug}.webp`);
+      add(`img/vat/cong_phap/${slug}.webp`);
+      add(`img/vat/khac/${slug}.webp`);
+    } else if (loai === 'don_phuong' || cat === 'don_phuong') {
+      add(`img/vat/don_phuong/${slug}.webp`);
+      add(`img/vat/bi_phuong/${slug}.webp`);
+      add(`img/vat/khac/${slug}.webp`);
+    } else {
+      if (loai) add(`img/vat/${loai}/${slug}.webp`);
+      if (cat && cat !== loai) add(`img/vat/${cat}/${slug}.webp`);
+      add(`img/chieu/rieng/${slug}.webp`);
+      add(`img/vat/khac/${slug}.webp`);
+    }
+    return cands;
+  }
+
+  function createItemImgEl(id, it, sizePx, borderColor) {
+    const cands = getItemImgCandidates(id, it);
+    if (!cands.length) return null;
+    const img = document.createElement('img');
+    img.className = 'kbvk-item-img';
+    img.width = sizePx;
+    img.height = sizePx;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '';
+    img.style.width = sizePx + 'px';
+    img.style.height = sizePx + 'px';
+    if (borderColor) img.style.borderColor = borderColor;
+    let idx = 0;
+    img.src = cands[0];
+    img.onerror = () => {
+      idx++;
+      if (idx < cands.length) img.src = cands[idx];
+      else img.style.display = 'none';
+    };
+    return img;
+  }
+
+  function renderItemImgHtml(id, it, sizePx, borderColor) {
+    const cands = getItemImgCandidates(id, it);
+    if (!cands.length) return '';
+    const esc = (s) => String(s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    const listAttr = esc(JSON.stringify(cands));
+    return `<img class="kbvk-tt-img" src="${esc(cands[0])}" data-cands="${listAttr}" data-idx="0" style="width:${sizePx}px;height:${sizePx}px;${borderColor ? 'border-color:' + borderColor + ';' : ''}" alt="" />`;
+  }
+
+  function wireTooltipImages(container) {
+    if (!container) return;
+    container.querySelectorAll('img.kbvk-tt-img').forEach((img) => {
+      img.onerror = () => {
+        try {
+          const arr = JSON.parse(img.getAttribute('data-cands') || '[]');
+          const next = (Number(img.getAttribute('data-idx')) || 0) + 1;
+          if (next < arr.length) {
+            img.setAttribute('data-idx', String(next));
+            img.src = arr[next];
+          } else {
+            img.style.display = 'none';
+          }
+        } catch (_) { img.style.display = 'none'; }
+      };
+    });
+  }
+
   function ensureTooltipEl() {
     let tip = document.getElementById('kbvk-tooltip');
     if (!tip) {
@@ -1093,74 +1171,215 @@
     if (tip) tip.style.display = 'none';
   }
 
-  function buildItemTooltipHtml(entry, nv) {
+  function formatSkillLine(ch, prefix) {
+    if (!ch || typeof ch !== 'object') return '';
+    const parts = [];
+    const ten = ch.ten || ch.name || '';
+    if (ten) parts.push(`<b>${ten}</b>`);
+    const uy = ch.uy ?? ch.uy_luc ?? ch.uyLuc;
+    if (uy != null) parts.push(`uy lực <b>${uy}</b>`);
+    const dangMap = { cong: 'Công kích', thu: 'Phòng ngự', khong_che: 'Khống chế', ho_tro: 'Hỗ trợ', tri_lieu: 'Trị liệu', than_phap: 'Thân pháp' };
+    if (ch.dang) parts.push(dangMap[ch.dang] || ch.dang);
+    if (ch.hoi || ch.cd) parts.push(`hồi ${ch.hoi ?? ch.cd} lượt`);
+    if (ch.bat) parts.push('Thu linh thú');
+    if (Array.isArray(ch.effects) && ch.effects.length) {
+      const effs = ch.effects.map((ef) => {
+        if (!ef || typeof ef !== 'object') return '';
+        const k = ef.kind || ef.loai || '';
+        const t = ef.turns ? ` ${ef.turns} lượt` : '';
+        const p = ef.chance ? ` (${Math.round(ef.chance * 100)}%)` : '';
+        return `${k}${t}${p}`;
+      }).filter(Boolean);
+      if (effs.length) parts.push(`hiệu ứng: ${effs.join(', ')}`);
+    }
+    return parts.length ? `${prefix || '⚔ Chiêu thức'}: ${parts.join(' · ')}` : '';
+  }
+
+  function buildItemTooltipHtml(entry, nv, ctx) {
     const it = entry.it || {};
+    const baseId = idGoc(entry.id);
     const gColor = GRADE_COLORS[entry.pham] || '#f1f5f9';
     const gName = GRADE_NAMES[entry.pham] || ('Phẩm ' + entry.pham);
-    const tName = TYPE_LABELS[entry.cat || getItemCategory(entry.id, it)] || (it.loai || 'Khác');
+    const cat = entry.cat || getItemCategory(entry.id, it);
+    const tName = TYPE_LABELS[cat] || (it.loai || 'Khác');
     const elemColor = ELEM_COLOR_MAP[entry.elems[0]] || '#38bdf8';
     const owned = getOwnedQty(nv, entry.id);
     const reqCg = it.canh_gioi != null ? (REALM_LABELS[Number(it.canh_gioi)] || ('CG ' + it.canh_gioi)) : '';
+    const elemLabels = entry.elems.map((e) => (ELEMENTS.find((x) => x.id === e)?.label || e)).join(' / ');
 
+    // Ảnh đại diện món đồ (thử ảnh chuẩn game)
+    const imgHtml = renderItemImgHtml(entry.id, it, 54, gColor);
+
+    // Lưới hình dáng mảnh kinh mạch (nếu có)
     let shapeHtml = '';
     if (Array.isArray(it.hinh) && it.hinh.length > 0) {
       const rows = it.hinh.map((r) => String(r || ''));
       const cols = Math.max(...rows.map((r) => r.length), 1);
-      shapeHtml = `<div class="kbvk-tt-shape" style="grid-template-columns:repeat(${cols}, 14px);">` +
+      shapeHtml = `<div class="kbvk-tt-shape" title="Hình dáng mảnh Kinh mạch" style="grid-template-columns:repeat(${cols}, 11px);">` +
         rows.map((r) => r.split('').map((ch) => `<span class="kbvk-tt-cell${ch === 'X' || ch === 'x' ? ' on' : ''}" style="${(ch === 'X' || ch === 'x') ? `background:${elemColor};border-color:${elemColor};` : ''}"></span>`).join('')).join('') +
         '</div>';
     }
 
+    const sections = [];
     const lines = [];
-    if (it.linh_luc) lines.push(`⚡ Linh lực: <b>${it.linh_luc}</b>`);
+
+    // 1. Tác dụng / Chỉ số bị động & linh lực
+    if (it.linh_luc) lines.push(`⚡ Linh lực: <b>+${it.linh_luc}</b>`);
+    if (it.suc_chua) lines.push(`🎒 Sức chứa túi: <b>+${it.suc_chua} ô</b>`);
+    if (it.toc_do || it.van_toc) lines.push(`💨 Tốc độ di chuyển: <b>+${it.toc_do ?? it.van_toc}</b>`);
+
     if (it.bi_dong && typeof it.bi_dong === 'object') {
       const bd = it.bi_dong;
-      const bdNames = { phap_luc: 'Pháp lực', toc_do: 'Tốc độ', khi_huyet: 'Khí huyết', ho_the: 'Hộ thể', dot_pha: 'Đột phá', khang_tam_ma: 'Kháng tâm ma' };
+      const bdNames = {
+        phap_luc: 'Pháp lực', toc_do: 'Tốc độ tu luyện', khi_huyet: 'Khí huyết',
+        ho_the: 'Hộ thể', dot_pha: 'Tỉ lệ đột phá', khang_tam_ma: 'Kháng tâm ma',
+        bao_kich: 'Bạo kích', ne_tranh: 'Né tránh', sat_thuong: 'Sát thương'
+      };
       Object.keys(bd).forEach((k) => {
         if (k === 'chi_so' && bd.chi_so && typeof bd.chi_so === 'object') {
-          const cs = Object.entries(bd.chi_so).map(([ck, cv]) => `${ck.replace(/_/g, ' ')} +${cv}`).join(', ');
+          const csNames = { dao_tam: 'Đạo tâm', ngo_tinh: 'Ngộ tính', can_cot: 'Căn cốt', than_thuc: 'Thần thức', than_phap: 'Thân pháp', khi_van: 'Khí vận' };
+          const cs = Object.entries(bd.chi_so).map(([ck, cv]) => `${csNames[ck] || ck} ${Number(cv) > 0 ? '+' + cv : cv}`).join(', ');
           if (cs) lines.push(`📊 Chỉ số: <b>${cs}</b>`);
         } else if (typeof bd[k] === 'number') {
           const isPct = k !== 'toc_do';
-          lines.push(`✦ ${bdNames[k] || k}: <b>+${isPct ? Math.round(bd[k] * 100) + '%' : bd[k]}</b>`);
+          const vStr = isPct ? (Math.round(bd[k] * 100) + '%') : bd[k];
+          lines.push(`✦ ${bdNames[k] || k}: <b>${bd[k] > 0 ? '+' : ''}${vStr}</b>`);
         }
       });
     }
+
+    // 2. Chiêu thức (pháp khí, công pháp, phù lục)
+    if (it.chieu) {
+      const chList = Array.isArray(it.chieu) ? it.chieu : [it.chieu];
+      chList.forEach((ch) => {
+        if (typeof ch === 'string') {
+          const skObj = safe(() => ctx && ctx.content && ctx.content.skills && ctx.content.skills.get(ch), null);
+          lines.push(skObj ? formatSkillLine(skObj, '⚔ Chiêu') : `⚔ Chiêu thức: <b>${ch}</b>`);
+        } else {
+          const ln = formatSkillLine(ch, '⚔ Chiêu');
+          if (ln) lines.push(ln);
+        }
+      });
+    }
+    if (it.tran && it.tran.chieu) {
+      const ln = formatSkillLine(it.tran.chieu, '⚔ Chiêu phù');
+      if (ln) lines.push(ln);
+    }
+
+    // 3. Tác dụng dùng trực tiếp (đan dược, bế quan, đột phá...)
     if (Array.isArray(it.dung) && it.dung.length) {
       const dungParts = [];
       it.dung.forEach((d) => {
         if (!d || typeof d !== 'object') return;
         Object.entries(d).forEach(([k, v]) => {
-          const lbl = { tu_vi: 'Tu vi', tam_ma: 'Tâm ma', tho_nguyen: 'Thọ nguyên', thuong_the: 'Thương thế', dot_pha: 'Đột phá' }[k] || k;
-          dungParts.push(`${lbl} ${Number(v) > 0 ? '+' + v : v}`);
+          const lbl = {
+            tu_vi: 'Tu vi', tam_ma: 'Tâm ma', tho_nguyen: 'Thọ nguyên', thuong_the: 'Thương thế',
+            dot_pha: 'Đột phá', binh_canh: 'Bình cảnh', lich_luyen: 'Lịch luyện', hoa_doc: 'Hỏa độc'
+          }[k] || k;
+          if (typeof v === 'number') dungParts.push(`${lbl} ${v > 0 ? '+' + v : v}`);
+          else if (typeof v === 'string') dungParts.push(`${lbl}: ${v}`);
         });
       });
-      if (dungParts.length) lines.push(`💊 Công dụng: <b>${dungParts.join(' · ')}</b>`);
+      if (dungParts.length) lines.push(`💊 Tác dụng: <b>${dungParts.join(' · ')}</b>`);
     }
-    if (it.tran && it.tran.chieu) {
-      const c = it.tran.chieu;
-      lines.push(`⚔ Chiêu phù: uy <b>${c.uy ?? '?'}</b>${c.dang ? ' · ' + c.dang : ''}${c.bat ? ' · Thu thú' : ''}`);
+    if (it.be_quan && typeof it.be_quan === 'object') {
+      const bq = it.be_quan;
+      const pct = bq.tang ? `+${Math.round(bq.tang * 100)}% tu luyện` : '';
+      const yrs = bq.nam ? ` trong ${bq.nam} năm` : '';
+      if (pct || yrs) lines.push(`🧘 Bế quan: <b>${reqCg ? reqCg + ': ' : ''}${pct}${yrs}</b>`);
     }
-    if (it.gia) lines.push(`💎 Giá gốc: <b>${fmtNumVi(it.gia)}</b> linh thạch`);
+    if (cat === 'dan_duoc' && nv && nv.drugUses && nv.drugUses[baseId]) {
+      lines.push(`⚠ Đã dùng: <b>${nv.drugUses[baseId]} lần</b> (có dược kháng)`);
+    }
+
+    // 4. Bí phương / Đan phương: tra ctx.content.donPhuong để hiện Luyện ra + Nguyên liệu + Đã thuộc
+    let recipeHtml = '';
+    if (cat === 'don_phuong' && it.day && ctx && ctx.content && ctx.content.donPhuong) {
+      const rec = safe(() => ctx.content.donPhuong.get(it.day), null);
+      const learned = Array.isArray(nv && nv.donPhuong) && nv.donPhuong.includes(it.day);
+      const nghềMap = { luyen_dan: 'Luyện đan', luyen_bao: 'Luyện bảo', che_phu: 'Chế phù', tran_phap: 'Trận pháp' };
+      const ngheLbl = rec && rec.nghe ? (nghềMap[rec.nghe] || rec.nghe) : 'Luyện chế';
+      const outId = rec && (rec.ra || rec.ket_qua || rec.ketQua || rec.item || rec.san_pham);
+      const outIt = outId && ctx.content.items ? ctx.content.items.get(idGoc(outId)) : null;
+      let outBlock = '';
+      if (outIt) {
+        const outP = Number(outIt.pham_cap ?? outIt.pham) || 1;
+        const outG = GRADE_NAMES[outP] || ('Phẩm ' + outP);
+        const outT = TYPE_LABELS[getItemCategory(outId, outIt)] || outIt.loai || '';
+        const outImg = renderItemImgHtml(outId, outIt, 34, GRADE_COLORS[outP] || '#38bdf8');
+        outBlock = `<div class="kbvk-tt-rec-out">${outImg}<div><b style="color:${GRADE_COLORS[outP] || '#f1f5f9'}">${outIt.ten || outId}</b><div class="kbvk-tt-sub">${outG} · ${outT}</div></div></div>`;
+      }
+      const rawIngs = rec && (rec.nguyen_lieu || rec.nguyenLieu || rec.can || rec.ingredients);
+      let ingHtml = '';
+      if (rawIngs) {
+        const ingRows = [];
+        const pushIng = (iid, qty) => {
+          const iObj = ctx.content.items && ctx.content.items.get(idGoc(iid));
+          const iName = (iObj && iObj.ten) || iid;
+          const have = getOwnedQty(nv, iid);
+          ingRows.push(`<div class="kbvk-tt-ing">• ${iName} <b>×${qty}</b> <span style="color:${have >= qty ? '#4ade80' : '#f87171'}">(túi: ${have})</span></div>`);
+        };
+        if (Array.isArray(rawIngs)) {
+          rawIngs.forEach((x) => {
+            if (Array.isArray(x)) pushIng(x[0], x[1] || 1);
+            else if (x && typeof x === 'object') pushIng(x.id || x.item, x.so_luong || x.sl || x.qty || 1);
+          });
+        } else if (typeof rawIngs === 'object') {
+          Object.entries(rawIngs).forEach(([k, v]) => pushIng(k, Number(v) || 1));
+        }
+        if (ingRows.length) ingHtml = `<div class="kbvk-tt-sub" style="margin-top:5px;">Nguyên liệu:</div>${ingRows.join('')}`;
+      }
+      recipeHtml = `
+        <div class="kbvk-tt-stats">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="kbvk-tt-sub">Luyện ra</span>
+            <span style="font-size:11px;color:${learned ? '#4ade80' : '#fbbf24'}">${ngheLbl} · ${learned ? 'đã thuộc ✓' : 'chưa thuộc'}</span>
+          </div>
+          ${outBlock || `<div class="kbvk-tt-sub">Mã công thức: ${it.day}</div>`}
+          ${ingHtml}
+        </div>`;
+    }
+
+    // 5. Bộ đồ (Item Set) nếu món nằm trong 1 bộ
+    if (ctx && ctx.content && ctx.content.itemSets && typeof ctx.content.itemSets.values === 'function') {
+      for (const B of ctx.content.itemSets.values()) {
+        if (B && Array.isArray(B.mon) && B.mon.includes(baseId)) {
+          lines.push(`🧩 Bộ đồ: <b>${B.ten || B.id}</b> (${B.mon.length} món)`);
+          break;
+        }
+      }
+    }
+
+    if (lines.length) sections.push(`<div class="kbvk-tt-stats">${lines.join('<br>')}</div>`);
+    if (recipeHtml) sections.push(recipeHtml);
 
     const desc = getItemDesc(it);
     return `
       <div class="kbvk-tt-head">
-        <div>
-          <div class="kbvk-tt-name" style="color:${gColor}">${entry.ten}</div>
-          <div class="kbvk-tt-sub">${tName} · P${entry.pham} ${gName}${reqCg ? ' · ' + reqCg : ''} · Hệ ${entry.elems.join('/')} · Có: ${owned}</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;min-width:0;">
+          ${imgHtml}
+          <div style="min-width:0;">
+            <div class="kbvk-tt-name" style="color:${gColor}">${entry.ten}</div>
+            <div class="kbvk-tt-sub" style="color:${gColor};opacity:0.9;">P${entry.pham} · ${gName} phẩm${reqCg ? ' · ' + reqCg : ''}</div>
+            <div class="kbvk-tt-sub">${tName} · Hệ <span style="color:${elemColor};font-weight:600;">${elemLabels}</span></div>
+          </div>
         </div>
         ${shapeHtml}
       </div>
-      ${lines.length ? `<div class="kbvk-tt-stats">${lines.join('<br>')}</div>` : ''}
+      ${sections.join('')}
+      <div class="kbvk-tt-meta-row">
+        <span>🎒 Trong túi: <b>${owned > 0 ? '×' + owned : 'chưa có'}</b></span>
+        ${it.gia ? `<span>💎 Giá: <b>${fmtNumVi(it.gia)}</b></span>` : ''}
+      </div>
       ${desc ? `<div class="kbvk-tt-desc">${desc}</div>` : ''}
     `;
   }
 
-  function bindItemTooltip(el, entry, nv) {
+  function bindItemTooltip(el, entry, nv, ctx) {
     el.addEventListener('mouseenter', (e) => {
       const tip = ensureTooltipEl();
-      tip.innerHTML = buildItemTooltipHtml(entry, nv);
+      tip.innerHTML = buildItemTooltipHtml(entry, nv, ctx || getContext().ctx);
+      wireTooltipImages(tip);
       tip.style.display = 'block';
       moveTooltip(e, tip);
     });
@@ -1173,8 +1392,8 @@
 
   function moveTooltip(e, tip) {
     const pad = 14;
-    const w = tip.offsetWidth || 320;
-    const h = tip.offsetHeight || 160;
+    const w = tip.offsetWidth || 350;
+    const h = tip.offsetHeight || 200;
     let x = e.clientX + pad;
     let y = e.clientY + pad;
     if (x + w > window.innerWidth - 8) x = Math.max(8, e.clientX - w - pad);
@@ -2040,14 +2259,19 @@
       .kbvk-km-pill { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; text-align: center; font-size: 11.5px; }
       .kbvk-km-pill b { font-size: 13.5px; color: #f1f5f9; display: block; }
       .kbvk-fit-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #052e16; color: #4ade80; border: 1px solid #22c55e; margin-left: 4px; }
-      #kbvk-tooltip { position: fixed; z-index: 100005; display: none; pointer-events: none; width: 320px; max-width: 90vw; background: rgba(15, 23, 42, 0.97); color: #e2e8f0; border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.75); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; font-size: 12px; }
-      .kbvk-tt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
-      .kbvk-tt-name { font-weight: 700; font-size: 13.5px; }
+      #kbvk-tooltip { position: fixed; z-index: 100005; display: none; pointer-events: none; width: 360px; max-width: 92vw; background: rgba(15, 23, 42, 0.98); color: #e2e8f0; border: 1px solid #38bdf8; border-radius: 11px; padding: 11px 13px; box-shadow: 0 16px 40px rgba(0,0,0,0.82); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; font-size: 12px; }
+      .kbvk-tt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+      .kbvk-tt-img { border-radius: 8px; border: 1.5px solid #475569; background: #020617; object-fit: contain; flex-shrink: 0; }
+      .kbvk-item-img { border-radius: 6px; border: 1px solid #334155; background: #0f172a; object-fit: contain; flex-shrink: 0; }
+      .kbvk-tt-name { font-weight: 700; font-size: 14px; line-height: 1.25; }
       .kbvk-tt-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
       .kbvk-tt-shape { display: grid; gap: 2px; background: #020617; padding: 4px; border-radius: 6px; border: 1px solid #334155; flex-shrink: 0; }
-      .kbvk-tt-cell { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #1e293b; background: transparent; }
-      .kbvk-tt-stats { padding: 6px 8px; background: #020617; border-radius: 6px; border: 1px solid #1e293b; margin-bottom: 6px; line-height: 1.5; color: #cbd5e1; }
-      .kbvk-tt-desc { font-size: 11.5px; color: #94a3b8; line-height: 1.45; }
+      .kbvk-tt-cell { width: 11px; height: 11px; border-radius: 2px; border: 1px solid #1e293b; background: transparent; }
+      .kbvk-tt-stats { padding: 7px 9px; background: #020617; border-radius: 7px; border: 1px solid #1e293b; margin-bottom: 7px; line-height: 1.55; color: #cbd5e1; }
+      .kbvk-tt-rec-out { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+      .kbvk-tt-ing { font-size: 11.5px; color: #cbd5e1; padding-left: 4px; }
+      .kbvk-tt-meta-row { display: flex; justify-content: space-between; font-size: 11.5px; color: #94a3b8; padding: 4px 2px 6px; border-top: 1px solid #1e293b; }
+      .kbvk-tt-desc { font-size: 11.5px; color: #cbd5e1; font-style: italic; line-height: 1.5; border-top: 1px dashed #334155; padding-top: 6px; }
       .kbvk-chat-log { border: 1px solid #334155; border-radius: 8px; background: #020617; height: 265px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
       .kbvk-msg { padding: 7px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.45; max-width: 95%; }
       .kbvk-msg.user { align-self: flex-end; background: #0369a1; color: #fff; }
@@ -2350,15 +2574,20 @@
             const row = document.createElement('div');
             row.className = 'kbvk-item';
             const left = document.createElement('div');
-            left.style.minWidth = '0';
+            left.style.cssText = 'min-width:0;display:flex;align-items:center;gap:8px;cursor:help;';
+            const thumb = createItemImgEl(entry.id, entry.it, 28, GRADE_COLORS[entry.pham] || '#334155');
+            if (thumb) left.appendChild(thumb);
+            const txtWrap = document.createElement('div');
+            txtWrap.style.minWidth = '0';
             const gName = GRADE_NAMES[entry.pham] || ('Phẩm ' + entry.pham);
             const tName = TYPE_LABELS[entry.cat] || entry.cat;
             const curQty = getOwnedQty(nv, entry.id);
             const desc = getItemDesc(entry.it);
             const fitBadge = entry.fitRoot ? '<span class="kbvk-fit-tag">Hợp căn</span>' : '';
-            left.innerHTML = `<div><b style="color:${GRADE_COLORS[entry.pham] || '#f1f5f9'}">${entry.ten}</b>${fitBadge} <span class="kbvk-item-meta">· ${tName} · P${entry.pham} ${gName} · hệ ${entry.elems.join('/')} · có: ${curQty}</span></div>`
+            txtWrap.innerHTML = `<div><b style="color:${GRADE_COLORS[entry.pham] || '#f1f5f9'}">${entry.ten}</b>${fitBadge} <span class="kbvk-item-meta">· ${tName} · P${entry.pham} ${gName} · hệ ${entry.elems.join('/')} · có: ${curQty}</span></div>`
               + (desc ? `<div class="kbvk-item-desc">${desc}</div>` : '');
-            bindItemTooltip(left, entry, nv);
+            left.appendChild(txtWrap);
+            bindItemTooltip(left, entry, nv, ctx);
 
             const acts = document.createElement('div');
             acts.className = 'kbvk-item-actions';
@@ -2528,13 +2757,18 @@
             const row = document.createElement('div');
             row.className = 'kbvk-item';
             const left = document.createElement('div');
-            left.style.minWidth = '0';
+            left.style.cssText = 'min-width:0;display:flex;align-items:center;gap:8px;cursor:help;';
+            const thumb = createItemImgEl(entry.id, entry.it, 28, GRADE_COLORS[entry.pham] || '#334155');
+            if (thumb) left.appendChild(thumb);
+            const txtWrap = document.createElement('div');
+            txtWrap.style.minWidth = '0';
             const gName = GRADE_NAMES[entry.pham] || ('Phẩm ' + entry.pham);
             const curQty = getOwnedQty(nv, entry.id);
             const desc = getItemDesc(entry.it);
-            left.innerHTML = `<div><b style="color:${GRADE_COLORS[entry.pham] || '#f1f5f9'}">${entry.ten}</b> <span class="kbvk-item-meta">· P${entry.pham} ${gName} · hệ ${entry.elems.join('/')} · có: ${curQty}</span></div>`
+            txtWrap.innerHTML = `<div><b style="color:${GRADE_COLORS[entry.pham] || '#f1f5f9'}">${entry.ten}</b> <span class="kbvk-item-meta">· P${entry.pham} ${gName} · hệ ${entry.elems.join('/')} · có: ${curQty}</span></div>`
               + (desc ? `<div class="kbvk-item-desc">${desc}</div>` : '');
-            bindItemTooltip(left, entry, nv);
+            left.appendChild(txtWrap);
+            bindItemTooltip(left, entry, nv, ctx);
             const acts = document.createElement('div');
             acts.className = 'kbvk-item-actions';
             const btnStar = document.createElement('button');
@@ -2637,7 +2871,7 @@
                 r.style.padding = '4px 6px';
                 const left = document.createElement('div');
                 left.innerHTML = `<b style="color:${GRADE_COLORS[entry.pham] || '#f1f5f9'}">${entry.ten}</b> <span class="kbvk-item-meta">· ${entry.note}</span>`;
-                bindItemTooltip(left, entry, nv);
+                bindItemTooltip(left, entry, nv, ctx);
                 const btnAdd = document.createElement('button');
                 btnAdd.className = 'kbvk-add-one'; btnAdd.textContent = '+ Thêm';
                 btnAdd.onclick = () => { addSingleItem(nv, entry.id, 1, 'add', ''); showToast(`Đã thêm ${entry.ten} (×1)`); };

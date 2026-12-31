@@ -1,12 +1,11 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.4.6
+version: 3.4.7
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.6:
-  - Tab Kho Đồ nâng cấp toàn diện: Bộ lọc con 2 tầng (Đan dược, Công pháp, Pháp khí, Bí phương, Phù lục...), Sắp xếp thông minh gồm "✦ Phù hợp bản thân" (gắn thẻ Hợp căn), Tooltip nổi vẽ lưới mảnh kinh mạch & chỉ số đầy đủ khi chỉ chuột vào tên đồ, và Tab con 💬 Hỏi Đáp Đồ (trợ lý Offline gợi ý vật phẩm & đan tặng NPC kèm nút + Thêm).
-  - Tab mới 👨‍👩‍👧 Con & Đồ Đệ: Lọc Con ruột, Con nuôi, Cháu, Đồ đệ, Đạo lữ; xem Linh căn & Thể chất; nâng +1 Cảnh giới, Tẩy Thiên linh căn, lấy Đan tu vi tốt nhất, Trẻ hóa 20t, Hồi sinh, Max 100 Hảo cảm hàng loạt.
-  - Sửa lỗi v3.4.5: Khắc phục thông báo nhầm "chỉ cầu tự với đạo lữ", đồng bộ namSinh khi Ghi tuổi, lưu run.flags vào Undo khi xóa sẹo đột phá, thêm nút Xem thêm cho Lọc Hệ & Triệu hồi linh thú, đổi nhãn phẩm cấp thành P1–P8 rõ ràng.
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.7:
+  - Nâng cấp Tooltip & Ảnh vật phẩm chuẩn game: Hiển thị trực tiếp ảnh icon thật (.webp) của từng món đồ cả trong danh sách Kho Đồ lẫn bảng nổi khi chỉ chuột; bổ sung đầy đủ Chiêu thức, Tác dụng bế quan, Dược kháng, Bộ đồ, và chi tiết Bí phương (Luyện ra món gì + Ảnh thành phẩm + Nguyên liệu cần + Trạng thái Đã thuộc/Chưa thuộc).
+  - Kế thừa toàn bộ nâng cấp v3.4.6: Bộ lọc con 2 tầng, Sắp xếp "✦ Phù hợp bản thân", Trợ lý 💬 Hỏi Đáp Đồ Offline, Tab 👨‍👩‍👧 Con & Đồ Đệ, và sửa trọn 4 lỗi nhỏ từ v3.4.5.
 entry: main.js
