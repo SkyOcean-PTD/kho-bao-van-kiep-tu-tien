@@ -1,11 +1,17 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.4.8
+version: 3.4.9
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.8:
-  - Tối ưu giao diện điện thoại (không ảnh hưởng PC): Thanh 7 tab vuốt ngang 1 hàng, danh sách nút xếp 2 tầng dễ bấm, khung modal 94dvh vừa màn hình, kéo nút nổi mượt với touch-action: none, và chạm vào món đồ để xem bảng chi tiết trên cảm ứng.
-  - Tab 👨‍👩‍👧 Gia Tộc mở rộng với 2 mục con: 🎓 Bồi Dưỡng & 💍 Hôn Sự & Hậu Duệ (tìm mối tự động qua pickPartner, chỉ hôn đích danh qua wedNpcs khớp 100% gia phả, và tùy chỉnh tỉ lệ sinh cháu tự nhiên ×1/×2/×3/×5 qua GRANDCHILD_FACTOR).
-  - Sửa 5 lỗi vặt & dọn sạch cảnh báo: Xóa trường lạ "entry" trong mod.yaml (0 lỗi · 0 cảnh báo), sửa lỗi lọc hệ & từ khóa cuối câu trong 💬 Hỏi Đáp Đồ, Việt hóa danh mục Bộ phận Khôi lỗi, reset giới hạn hiển thị khi tìm kiếm, và bổ sung Soi API Tông Môn chuẩn bị cho v3.4.9.
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.9:
+  - Ra mắt tab riêng 🏯 Tông Môn (3 mục con):
+    + 🏛 Phát Triển: Xem nhanh bậc tông, phồn thịnh, cấp bậc/công tích, tội lỗi & hạn vắng mặt; 1 chạm Max cấp bậc & +100k công tích, xóa tội lỗi/cảnh báo, reset hồi chiêu, tăng/Max phồn thịnh (100), thăng bậc tông môn và lấp đầy ghế trống.
+    + 👥 Nhân Sự: Liệt kê toàn bộ trưởng lão & đệ tử trong tông, hỗ trợ +1 Cảnh giới, trẻ hóa 20t, kéo hảo cảm 100 từng người hoặc cả tông.
+    + 🕊 Ngoại Giao & Chiến Sự: Xem & đổi nhanh quan hệ (Trung lập / Đồng minh) qua setRel, kèm nút Ký hòa ước & Thắng nhanh khi đang có chiến tranh.
+  - Hoàn thiện trọn bộ 5 nhóm tính năng cho tab 👨‍👩‍👧 Gia Tộc (4 mục con):
+    + 🎓 Bồi Dưỡng: Bộ đếm từng nhóm, tặng đan/quà trực tiếp 1 chạm từ túi (tính sẵn cultivationPreview & giftAffinity), gắn Thể chất hiếm, nút Đồng bộ cảnh giới Đại viên mãn + chữa thương/tâm ma, và Hồi sinh tất cả.
+    + 💍 Hôn Sự & Hậu Duệ: Bộ lọc kén dâu/rể (Thiên/Biến dị căn, Thể chất hiếm, Cùng hệ con, Cảnh giới tối thiểu), hồ sơ ứng viên đầy đủ + chấm điểm Môn đăng hộ đối, Thiệp báo hỷ, Gỡ duyên/Tái hôn, Tác hợp tất cả, công tắc Cầu tự 100% và chỉnh GRANDCHILD_FACTOR.
+    + 🌳 Gia Phả & Thu Nhận: Sơ đồ thế hệ Đời 1–2–3 (bấm vào từng người để soi bondsOf) và nhận Con nuôi / thu Đồ đệ nhanh thiên kiêu ngoài thế giới.
+    + 📍 Vị Trí & Cảnh Báo: Gom nhóm vị trí gia tộc (Cùng ô / Động phủ & Tông môn / Đi xa) và tự gắn thẻ cảnh báo đỏ khi sắp hết thọ nguyên hoặc đã mất.

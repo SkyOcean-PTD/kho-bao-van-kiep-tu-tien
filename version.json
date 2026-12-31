@@ -1,7 +1,8 @@
 {
-  "version": "3.4.8",
+  "version": "3.4.9",
   "gameVersion": "0.3.6d",
+  "apiVersion": 1,
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "v3.4.8: Tối ưu điện thoại (không ảnh hưởng PC) + Mục 💍 Hôn Sự & Hậu Duệ (tìm mối, chỉ hôn cho con, chỉnh tỉ lệ sinh cháu) + Xóa cảnh báo mod.yaml + Sửa 5 lỗi vặt + Soi API Tông Môn."
+  "changelog": "Ra mắt tab riêng 🏯 Tông Môn (Phát Triển, Nhân Sự, Ngoại Giao & Chiến Sự) và hoàn thiện trọn bộ 5 nhóm tính năng cho tab 👨‍👩‍👧 Gia Tộc (Kén dâu/rể + Thiệp báo hỷ, Cây gia phả + Nhận con nuôi/đồ đệ, Tặng quà 1 chạm + Đồng bộ cảnh giới, Bản đồ vị trí & Cảnh báo thọ nguyên)."
 }
