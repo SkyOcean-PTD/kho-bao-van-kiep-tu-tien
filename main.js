@@ -1950,21 +1950,46 @@
     return map;
   }
 
+  function getKmPiecesArr(kmObj) {
+    if (!kmObj || typeof kmObj !== 'object') return [];
+    return kmObj.manh || kmObj.pieces || [];
+  }
+
+  function isKmPieceActive(m) {
+    if (!m || typeof m !== 'object') return false;
+    if ('thong' in m) return !!m.thong;
+    if ('connected' in m) return !!m.connected;
+    if ('active' in m) return !!m.active;
+    if ('lit' in m) return !!m.lit;
+    return true;
+  }
+
+  function getKmClashCount(kmObj) {
+    if (!kmObj || typeof kmObj !== 'object') return 0;
+    return Number(kmObj.diemNghich ?? kmObj.clashScore ?? kmObj.clash ?? kmObj.clashes ?? kmObj.overcome ?? 0) || 0;
+  }
+
   function extractKmStatsFromGame(kmObj) {
-    const b = (kmObj && kmObj.biDong) || {};
-    const uy = ((kmObj && kmObj.chieu) || []).reduce((s, c) => s + (Number(c && c.uyLuc) || 0), 0);
-    const totalCells = ((kmObj && kmObj.manh) || []).reduce((s, m) => s + (m && m.thong && Array.isArray(m.o) ? m.o.length : 0), 0);
+    const b = (kmObj && (kmObj.biDong || kmObj.passives || kmObj.passive)) || {};
+    const skills = (kmObj && (kmObj.chieu || kmObj.skills)) || [];
+    const pieces = getKmPiecesArr(kmObj);
+    const uy = skills.reduce((s, c) => s + (Number(c && (c.uyLuc ?? c.power ?? c.uy)) || 0), 0);
+    const totalCells = pieces.reduce((s, m) => {
+      if (!isKmPieceActive(m)) return s;
+      const cells = m.o || m.cells || [];
+      return s + (Array.isArray(cells) ? cells.length : 0);
+    }, 0);
     return {
       totalCells,
-      pieceCount: ((kmObj && kmObj.manh) || []).length,
-      clashCount: Number(kmObj && kmObj.diemNghich) || 0,
+      pieceCount: pieces.length,
+      clashCount: getKmClashCount(kmObj),
       stats: {
-        linhLuc: Number(kmObj && kmObj.linhLuc) || 0,
-        tocDo: Number(b.toc_do) || 0,
-        khiHuyet: (Number(b.khi_huyet) || 0) * 100,
-        hoThe: (Number(b.ho_the) || 0) * 100,
-        dotPha: (Number(b.dot_pha) || 0) * 100,
-        khangTamMa: (Number(b.khang_tam_ma) || 0) * 100,
+        linhLuc: Number(kmObj && (kmObj.linhLuc ?? kmObj.spiritPower ?? kmObj.spirit)) || 0,
+        tocDo: Number(b.toc_do ?? b.speed ?? b.cultivationSpeed) || 0,
+        khiHuyet: (Number(b.khi_huyet ?? b.hp ?? b.maxHp) || 0) * 100,
+        hoThe: (Number(b.ho_the ?? b.guard ?? b.defense) || 0) * 100,
+        dotPha: (Number(b.dot_pha ?? b.breakthrough) || 0) * 100,
+        khangTamMa: (Number(b.khang_tam_ma ?? b.demonResist) || 0) * 100,
         uyLuc: uy
       }
     };
@@ -1997,6 +2022,9 @@
 
     const beforeKm = safe(() => calcKm(simBase, ct), null);
     const before = extractKmStatsFromGame(beforeKm);
+    if (curPieces.length > 0 && before.pieceCount === 0 && beforeKm && typeof beforeKm === 'object') {
+      return { error: 'Cấu trúc trả về của computeMeridians bị lệch key: ' + Object.keys(beforeKm).join(', ') };
+    }
 
     const pinSet = new Set(opt.pin || []);
     const keepSet = new Set((opt.keep || []).filter((id) => !pinSet.has(id)));
@@ -2044,8 +2072,9 @@
     });
 
     const scoreKm = (km) => {
-      if (!km || !(km.manh || []).every((m) => m && m.thong)) return -1e9;
-      if (!opt.allowClash && (km.diemNghich || 0) > 0) return -1e8;
+      const pArr = getKmPiecesArr(km);
+      if (!km || !pArr.every((m) => isKmPieceActive(m))) return -1e9;
+      if (!opt.allowClash && getKmClashCount(km) > 0) return -1e8;
       const st = extractKmStatsFromGame(km);
       const s = st.stats;
       if (opt.goal === 'bequan') {
@@ -2067,8 +2096,9 @@
         sim.kinhMach.manh.push(p);
         const km = safe(() => calcKm(sim, ct), null);
         sim.kinhMach.manh.pop();
-        if (!km || !(km.manh || []).every((m) => m && m.thong)) continue;
-        if (!opt.allowClash && !isKeep && (km.diemNghich || 0) > 0) continue;
+        const pArr = getKmPiecesArr(km);
+        if (!km || !pArr.every((m) => isKmPieceActive(m))) continue;
+        if (!opt.allowClash && !isKeep && getKmClashCount(km) > 0) continue;
         const sc = scoreKm(km);
         if (isKeep ? (!bestP || sc > bestS) : (sc > bestS + 0.01)) { bestS = sc; bestP = p; }
       }
@@ -3708,7 +3738,7 @@
 
     const secOpt = document.createElement('div');
     secOpt.className = 'kbvk-sec-title';
-    secOpt.textContent = '🧠 Tự Xếp Kinh Mạch Chuẩn Game (tinhKinhMach · Bộ 1–3 · 3 Mục Tiêu)';
+    secOpt.textContent = '🧠 Tự Xếp Kinh Mạch Chuẩn Game (computeMeridians · Bộ 1–3 · 3 Mục Tiêu)';
     body.appendChild(secOpt);
 
     // 3 mục tiêu xếp + Bộ 1/2/3
@@ -3889,7 +3919,7 @@
         const tbl = document.createElement('table');
         tbl.className = 'kbvk-tbl';
         tbl.innerHTML = `
-          <thead><tr><th>7 Chỉ số gốc (tinhKinhMach)</th><th>Trước</th><th>Sau khi xếp</th><th>Chênh lệch</th></tr></thead>
+          <thead><tr><th>7 Chỉ số gốc (computeMeridians)</th><th>Trước</th><th>Sau khi xếp</th><th>Chênh lệch</th></tr></thead>
           <tbody>
             ${statRows.map((r) => `<tr><td>${r.label}</td><td>${fmtStatVal(before.stats[r.key] || 0, r.pct, r.dec)}</td><td><b>${fmtStatVal(after.stats[r.key] || 0, r.pct, r.dec)}</b></td><td>${fmtStatDiff((after.stats[r.key] || 0) - (before.stats[r.key] || 0), r.pct, r.dec)}</td></tr>`).join('')}
           </tbody>`;
