@@ -1,15 +1,12 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
-version: 3.4.5
+version: 3.4.6
 api_version: 1
 game_version: "0.3.6d"
 author: Phùng Tiến Đạt
 description: |
-  Kho Bảo Vạn Kiếp (All-in-One) v3.4.5 (Cầu tự 100% & Trẻ hóa Đạo lữ · Siêu bền):
-  - Hoàn thiện Cầu tự 100% & Trẻ hóa Đạo lữ: Đẩy tỉ lệ cầu tự lên 100% và hồi chiêu về 0 qua core['balance/family'] + familyBalanceSetters; hiển thị tuổi NPC, thêm nút "🌿 Trẻ hóa" (đưa Đạo lữ về 20 tuổi) và tự động trẻ hóa khi bấm "👶 Cầu tự ngay" gặp chặn "tuổi đã cao".
-  - Radar & Định vị chuẩn gốc: Gọi thẳng HUD bayToi + guide, giải mã 100% tên Tông Môn/địa điểm/Chưởng môn, bộ lọc (Đang tuyển đồ · Hợp linh căn · Chính / Tà), thời gian đi thực tế & Mở toàn bộ Sương mù bản đồ.
-  - Kinh Mạch 7 chỉ số thực chiến: Tính trực tiếp qua tinhKinhMach, hỗ trợ Bộ 1/2/3, 3 mục tiêu xếp (Chiến đấu · Bế quan · Đột phá), Ghim (📌), Luôn giữ (🔄), Luôn bỏ (🚫), Đồ kho, kiểm tra ô trống túi đồ trước khi tháo/lắp bằng lệnh gốc + Hoàn tác 3 bước.
-  - Tiện ích: Xóa Dược kháng, Xóa sẹo đột phá & chữa ô tổn, 3 nút Pháp Bảo Bản Mệnh, Thúc chín 100% Linh điền & Thu hoạch tại chỗ, Điểm lưu cứu hộ 1 chạm.
-  - Lớp bọc chống gãy: Proxy C(m) tự dò hàm TT.core, cầu dao cô lập lỗi từng tab, chuẩn hóa TT.itemBase, bảo vệ đồ bộ & đồ bộ kinh mạch khác, nhận diện linh thú xuất chiến qua fieldFamiliars.
-script: main.js
-
+  Kho Bảo Vạn Kiếp (All-in-One) v3.4.6:
+  - Tab Kho Đồ nâng cấp toàn diện: Bộ lọc con 2 tầng (Đan dược, Công pháp, Pháp khí, Bí phương, Phù lục...), Sắp xếp thông minh gồm "✦ Phù hợp bản thân" (gắn thẻ Hợp căn), Tooltip nổi vẽ lưới mảnh kinh mạch & chỉ số đầy đủ khi chỉ chuột vào tên đồ, và Tab con 💬 Hỏi Đáp Đồ (trợ lý Offline gợi ý vật phẩm & đan tặng NPC kèm nút + Thêm).
+  - Tab mới 👨‍👩‍👧 Con & Đồ Đệ: Lọc Con ruột, Con nuôi, Cháu, Đồ đệ, Đạo lữ; xem Linh căn & Thể chất; nâng +1 Cảnh giới, Tẩy Thiên linh căn, lấy Đan tu vi tốt nhất, Trẻ hóa 20t, Hồi sinh, Max 100 Hảo cảm hàng loạt.
+  - Sửa lỗi v3.4.5: Khắc phục thông báo nhầm "chỉ cầu tự với đạo lữ", đồng bộ namSinh khi Ghi tuổi, lưu run.flags vào Undo khi xóa sẹo đột phá, thêm nút Xem thêm cho Lọc Hệ & Triệu hồi linh thú, đổi nhãn phẩm cấp thành P1–P8 rõ ràng.
+entry: main.js

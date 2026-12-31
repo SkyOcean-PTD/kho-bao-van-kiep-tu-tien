@@ -1,8 +1,7 @@
 {
-  "version": "3.4.5",
+  "version": "3.4.6",
   "gameVersion": "0.3.6d",
-  "apiVersion": 1,
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "v3.4.5: Thêm nút Trẻ hóa (đưa Đạo lữ về 20 tuổi), hiển thị tuổi NPC và tự động trẻ hóa khi Cầu tự gặp chặn 'tuổi đã cao, khó có con được nữa'."
+  "changelog": "v3.4.6: Lọc con 2 tầng + Sort Phù hợp bản thân + Tooltip vẽ mảnh kinh mạch + Trợ lý Hỏi Đáp Đồ Offline + Tab mới Con & Đồ Đệ + Sửa 4 lỗi nhỏ v3.4.5."
 }

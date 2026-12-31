@@ -1,63 +1,61 @@
-# ✦ KHO BẢO VẠN KIẾP · ALL-IN-ONE (`v3.4.5`)
+# ✦ Kho Bảo Vạn Kiếp · All-in-One
 
-> *"Nhất niệm phá cảnh nghịch thiên mệnh, cải căn hoán cốt định càn khôn.*  
-> *Vạn bảo quy tâm, kinh mạch tự thành — tâm duyên vạn giới tại chưởng trung."*
+Bản mod tiện ích tổng hợp (All-in-One) dành cho game **Vạn Kiếp Tu Tiên**, thiết kế theo kiến trúc bền vững (`TT.core` Proxy + Cầu dao cô lập lỗi từng tab + Tự động cập nhật 1 chạm).
 
-**Kho Bảo Vạn Kiếp** là bộ công cụ hỗ trợ toàn diện dành cho **Vạn Kiếp Tu Tiên** (tương thích tốt với bản `0.3.6d`, `api_version: 1`), tích hợp quản lý kho đồ, linh thú, chỉ số nhân vật, tự xếp kinh mạch tối ưu, radar sự kiện/tông môn, nhân duyên Đạo lữ & cầu tự, điểm lưu cứu hộ và tự động cập nhật trực tiếp qua GitHub.
-
----
-
-## ✨ Điểm Mới Nổi Bật Trong Bản v3.4.5
-
-* 🌿 **Trẻ Hóa Đạo Lữ & Hoàn Thiện Cầu Tự 100% (`🧭 Radar & NPC`):**
-  * Bổ sung nút **`🌿 Trẻ hóa`** ngay trên dòng từng Đạo lữ để đưa tuổi về `20` (`namSinh`), kèm hiển thị trực tiếp số tuổi hiện tại của NPC.
-  * Nút **`👶 Cầu tự ngay`** tự động phát hiện và trẻ hóa Đạo lữ khi gặp cảnh báo chặn `"tuổi đã cao, khó có con được nữa"`.
-  * Sử dụng trực tiếp **`core['balance/family']`** và bộ hàm chính thống **`familyBalanceSetters`** của game để đẩy tỉ lệ cầu tự lên **100%**, đưa hồi chiêu về **0** và tự khôi phục nguyên bản khi tắt.
-* 🗺 **Radar Chuẩn Gốc, Định Vị Tông Môn & Mở Sương Mù (`🧭 Radar & NPC`):**
-  * Gọi thẳng HUD gốc `bayToi` + `guide` để tự động bay camera và ghim mục tiêu trực tiếp trên bản đồ.
-  * Giải mã chuẩn tên Tông Môn, địa điểm và Chưởng môn kèm thời gian di chuyển thực tế; bổ sung bộ lọc **Đang tuyển đồ**, **Hợp linh căn**, **Chính / Tà** và nút **`☁ Mở toàn bộ Sương mù`**.
-* 🧠 **Tự Xếp Kinh Mạch 3 Mục Tiêu & Pháp Bảo Bản Mệnh (`🌀 Kinh Mạch`):**
-  * Tính trực tiếp qua `tinhKinhMach` với 3 mục tiêu xếp (**Chiến đấu**, **Bế quan**, **Đột phá**) và hỗ trợ đủ **Bộ 1 / 2 / 3**.
-  * Đầy đủ bộ lọc chuyên sâu: **Đường tu** (*Băng / Hỏa / Lôi / Kim / Thủy / Mộc / Phong / Ám*), bật/tắt **Món tà** (chính đạo), **Điểm nghịch**, **Đồ túi / Đồ kho**, **Ghim (`📌`)**, **Luôn giữ (`🔄`)** và **Luôn bỏ (`🚫`)**.
-  * Hiện **Bảng So Sánh 7 Chỉ Số Thực Chiến Trước / Sau** (*Linh lực, Tốc độ, Khí huyết %, Hộ thể %, Đột phá %, Kháng tâm ma %, Uy lực chiêu*), kiểm tra ô trống túi đồ trước khi tháo/lắp bằng lệnh gốc và **Hoàn tác 3 bước riêng cho Kinh Mạch**.
-  * Bổ sung 3 nút **Pháp Bảo Bản Mệnh**: *Chữa chấn tổn bản mệnh*, *Max Tâm huyết* và *Max bậc Dị văn*.
-* 💊 **Xóa Dược Kháng, Sẹo Đột Phá & Linh Điền Động Phủ (`⚡ Nhân Vật`):**
-  * Bổ sung nút **Xóa Dược kháng (`drugUses`)**, **Xóa sẹo đột phá & chữa ô kinh mạch bị tổn**.
-  * Thêm **Thúc chín 100% Linh điền** và **Thu hoạch tại chỗ (`harvestHerbs`)** khi đứng tại Động phủ.
-* 🗑 **Dọn Túi Nhanh Có Bảo Vệ Nâng Cao (`📦 Kho Đồ`):**
-  * Tự động khóa bảo vệ: đồ đang lắp ở **mọi Bộ Kinh Mạch (1–3)**, đồ thuộc **Bộ đồ đang gom (`itemSets`)**, Trang bị, Bản mệnh, Dị Hỏa, Vật theo kiếp, Nhiệm vụ, Yêu thích (`★`) và `lockedItems`.
-* 🐾 **Tách Đủ 5 Nhóm Linh Thú & Nhận Diện Xuất Chiến Chuẩn (`🐾 Linh Thú`):**
-  * Nhận diện linh thú đang xuất chiến chính xác qua `fieldFamiliars`, tách riêng **Ngự thú xuất chiến**, **Linh thú**, **Trùng**, **Hồn**, **Thi khôi** kèm nút **`⬆ Max Đồng Bộ`**.
-* 💾 **Điểm Lưu Cứu Hộ 1 Chạm & Lớp Bọc Siêu Bền (`⚙ Hệ Thống`):**
-  * Hỗ trợ **`💾 Lưu ngay`** / **`↺ Khôi phục`** qua `exportSave` / `importSave` trước các mốc đột phá lớn.
-  * Tích hợp **Proxy `C(m)`** tự dò hàm trong `TT.core` và **Cầu dao cô lập lỗi theo từng tab** giúp mod bền bỉ khi game cập nhật.
+* **Phiên bản hiện tại:** `v3.4.6`
+* **Tương thích game:** `0.3.6d` (API `v1`)
+* **Phím tắt mặc định:** `F8` (có thể đổi trong tab Hệ Thống hoặc bấm nút nổi góc dưới bên trái)
 
 ---
 
-## 🧭 Bố Cục 6 Tab Chính
+## 🌟 Các tính năng chính (7 Tab)
 
-1. 📦 **Kho Đồ:** *Tất Cả Đồ · Lọc Hệ (Chặt) · Dọn Túi Nhanh (bảo vệ đa lớp).*
-2. 🐾 **Linh Thú:** *Chuồng đang nuôi (5 nhóm + Max đồng bộ) · Triệu hồi mới.*
-3. ⚡ **Nhân Vật:** *Cảnh giới & Tuổi · Dược kháng, Sẹo đột phá & Linh điền · Chỉ số Sức mạnh / Tu luyện · Linh Căn & Thể Chất · Tông Môn / Thù Oán / Danh Vọng.*
-4. 🌀 **Kinh Mạch:** *Công cụ nhanh (Đả thông, Phủ màu, Lĩnh ngộ, Bản Mệnh, 4 Nghề, Bí phương, Dị hỏa, Hoàn Mỹ) · Tự Xếp Kinh Mạch 3 mục tiêu & Bộ 1–3 + Bảng so sánh 7 chỉ số + Undo 3 bước.*
-5. 🧭 **Radar & NPC:** *Sự Kiện & Đấu Giá · Tông Môn (lọc tuyển đồ / hợp căn / chính-tà) · Đạo Lữ & NPC (Hồi sinh, Kết Đạo lữ, Trẻ hóa 20 tuổi, Cầu tự 100%, Max Hảo cảm).*
-6. ⚙ **Hệ Thống:** *Điểm lưu cứu hộ 1 chạm · Kiểm tra API game · Đổi phím tắt (mặc định `F8`, `Esc` đóng nhanh) · Kéo thả nút nổi · Tự động cập nhật qua GitHub.*
+### 1. 📦 Kho Đồ
+* **Tất Cả Đồ:** Bộ lọc 2 tầng (Loại đồ → Nhóm con), lọc theo phẩm cấp (`P1`–`P8`), lọc *Đang có* / *Yêu thích (★)*, sắp xếp thông minh gồm **`✦ Phù hợp bản thân`**.
+* **Tooltip nổi:** Di chuột vào tên bất kỳ món đồ nào để xem đầy đủ chỉ số, mô tả và **hình dáng lưới mảnh kinh mạch**.
+* **Lọc Hệ (Chặt):** Lọc chính xác vật phẩm theo hệ nguyên tố (Kim, Mộc, Thủy, Hỏa, Thổ, Lôi, Băng, Phong, Ám, Vô sắc).
+* **💬 Hỏi Đáp Đồ (Offline):** Hỏi nhanh vật phẩm, công pháp hợp linh căn hoặc đan tặng Đạo lữ / Con cái tăng nhiều tu vi nhất kèm nút **`+ Thêm`** trực tiếp.
+* **🗑 Dọn Túi Nhanh:** Tự động bảo vệ đồ đang lắp ở mọi Bộ Kinh Mạch (1–3), đồ bộ đang gom, Trang bị, Bản mệnh, Dị Hỏa, Vật theo kiếp, Nhiệm vụ và Món ★.
+
+### 2. 🐾 Linh Thú
+* Quản lý **Chuồng đang nuôi** (nhận diện thú xuất chiến, nâng Max đồng bộ 1 chạm, xóa nhanh).
+* **Triệu hồi mới:** Lọc theo hệ, nhóm (Linh thú, Trùng, Hồn, Thi khôi), tùy chọn cảnh giới & tư chất khi tạo.
+
+### 3. ⚡ Nhân Vật
+* Chỉnh nhanh Cảnh giới, Tiểu cảnh giới, Tuổi thọ (đồng bộ `namSinh`), xóa thọ nguyên đã mất.
+* Xóa Dược kháng, xóa sẹo đột phá & chữa ô kinh mạch bị tổn, thúc chín & thu hoạch Linh điền Động phủ.
+* Chỉnh toàn bộ chỉ số sức mạnh, tài nguyên (Linh thạch, Cống hiến, Điểm luân hồi, Tu vi...), Linh căn, Thể chất, Ý cảnh và Tông môn.
+
+### 4. 🌀 Kinh Mạch
+* Đả thông 100% ô, Lĩnh ngộ 100% đồ đang lắp, Phủ màu kinh mạch theo hệ.
+* Hỗ trợ Pháp bảo bản mệnh (Chữa chấn tổn, Max Tâm huyết, Max bậc Dị văn), Max Dị Hỏa, Max 4 Nghề, Học hết Bí phương.
+* **Tự Xếp Kinh Mạch chuẩn game (`tinhKinhMach`):** Hỗ trợ 3 mục tiêu (*Chiến đấu / Bế quan / Đột phá*), xếp riêng Bộ 1–3, tùy chọn Ghim / Giữ / Bỏ món, xem bảng so sánh 7 chỉ số trước–sau và **Undo 3 bước**.
+
+### 5. 👨‍👩‍👧 Con & Đồ Đệ
+* Lọc riêng `Con ruột`, `Con nuôi`, `Cháu / Hậu duệ`, `Đồ đệ`, `Đạo lữ`.
+* Xem nhanh Linh căn, Thể chất, Tuổi, Cảnh giới, Vị trí.
+* Bồi dưỡng 1 chạm: `+1 Cảnh giới`, `Tẩy Thiên linh căn`, lấy `Đan tu vi` tốt nhất, `Trẻ hóa 20t`, `Hồi sinh`, `Max 100 Hảo cảm` và thao tác hàng loạt cho cả nhóm.
+
+### 6. 🧭 Radar & NPC
+* **Sự Kiện & Đấu Giá:** Quét toàn bản đồ các điểm nóng, thời gian còn lại, phần thưởng và bay camera + ghim vị trí (`Đi tới`).
+* **Tông Môn:** Lọc tông môn đang tuyển đồ, hợp linh căn, Chính/Tà.
+* **Đạo Lữ & NPC:** Hỗ trợ **Cầu tự 100%** (xóa hồi chiêu, tự trẻ hóa nếu bị chặn tuổi cao), Kết Đạo lữ, Hồi sinh, Max Hảo cảm, Mở toàn bộ Sương mù bản đồ.
+
+### 7. ⚙ Hệ Thống
+* **Điểm Lưu Cứu Hộ 1 Chạm** (`exportSave` / `importSave`).
+* Kiểm tra tương thích API game tự động & sao chép báo lỗi nhanh.
+* **Tự động cập nhật (Auto-Update)** qua `version.json` trên GitHub và tùy chỉnh phím tắt mở mod.
 
 ---
 
-## 📜 Hướng Dẫn Cài Đặt & Tự Động Cập Nhật
+## 📥 Cài đặt
 
-* **Cài mới lần đầu:**
-  1. Tải file `kho-bao-van-kiep-v3.4.5.zip` tại mục **Releases** (không cần giải nén).
-  2. Vào game → **Cài đặt** → **Mods** → **Cài mod** → chọn file `.zip` vừa tải.
-  3. Tải lại trang game, bấm nút `✦ Kho Bảo` góc trái dưới hoặc phím `F8` để mở.
-* **Cập nhật nhanh trong game (từ v3.1 trở lên):**
-  * Mở mod (`F8`) → sang tab `⚙ Hệ Thống` → bấm `🔄 Kiểm tra bản mới` → `⬇ Cài v3.4.5 ngay`.
+1. Tải file `kho-bao-van-kiep-v3.4.6.zip` mới nhất tại mục **Releases**.
+2. Mở game **Vạn Kiếp Tu Tiên** → vào mục **Mod** → chọn nạp file `.zip` vừa tải.
+3. Tải lại trang game, bấm phím **`F8`** hoặc nút **`✦ Kho Bảo`** ở góc dưới bên trái để sử dụng.
 
 ---
 
-## 🛡 An Toàn Dữ Liệu & Tương Thích
-
-* **Không xung đột mod khác:** Tuyệt đối không ghi đè hay xóa các khóa `modData` thuộc mod khác trong file save.
-* **Giữ nguyên cấu hình cá nhân:** Bảo toàn danh sách Yêu thích (`★`), tùy chọn Kinh Mạch, vị trí nút nổi và phím tắt đã lưu trong `localStorage`.
-* **Hoàn tác an toàn & Lưu cứu hộ:** Tự động chụp ảnh trạng thái (`↩ Hoàn tác`) trước các thao tác chỉnh sửa lớn và hỗ trợ **Điểm lưu cứu hộ 1 chạm** để bạn yên tâm thử nghiệm trước khi bấm lưu tiến trình game.
+## ⚠️ Lưu ý
+* Luôn bấm **Lưu tiến trình** trong game sau khi chỉnh sửa dữ liệu.
+* Nên dùng nút **💾 Lưu ngay** ở tab `⚙ Hệ Thống` trước khi thực hiện các thay đổi lớn.
