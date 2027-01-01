@@ -1,7 +1,6 @@
 {
-  "version": "3.5.0",
-  "gameVersion": "0.3.7b",
+  "version": "3.5.1",
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "Tương thích Game 0.3.7b · Xóa cảnh báo mod.yaml (apiVersion/entry) · Thêm tab Động Phủ, Trang Viên & Động Thiên · Tối ưu Tự Xếp Kinh Mạch đa lượt · Sửa hiển thị Tông Môn."
+  "changelog": "Thêm tab Pháp Bảo Bản Mệnh chuyên sâu (Luyện/đổi phôi chuẩn innate, hỗ trợ phôi P8 an toàn, Thăng phẩm, Dị văn Biến dị, Reset Huyết luyện & Dị Hỏa)"
 }

@@ -1,76 +1,47 @@
-# ✦ Kho Bảo Vạn Kiếp · All-in-One
+# ✦ Kho Bảo Vạn Kiếp · All-in-One (`v3.5.1`)
 
-> **Phiên bản hiện tại:** `v3.5.0a` · **Mốc game tương thích:** `0.3.7b` · **API:** `v1`  
-> Bộ công cụ hỗ trợ toàn diện cho game Tu Tiên, thiết kế theo kiến trúc siêu bền (**TT.core Proxy** tự dò hàm + **Cầu dao cô lập lỗi** theo từng tab + **Tự động cập nhật 1 chạm**).
+> *"Nhất niệm thông vạn pháp, nhất bảo định càn khôn — Tụ linh bảo thiên hạ, chưởng khống đạo đồ vạn kiếp."*
 
----
-
-## ✨ Tính năng nổi bật
-
-### 📦 1. Kho Đồ
-* **Tất Cả Đồ & Lọc 2 tầng:** Lọc theo loại vật phẩm, nhóm con (Tu vi/Đột phá, Hồi phục, Thọ nguyên, Tâm pháp, Công kích, Phòng ngự...), phẩm cấp (`P1–P8`), sắp xếp **✦ Phù hợp bản thân** theo linh căn & cảnh giới.
-* **Lọc Hệ (Chặt):** Lọc chính xác vật phẩm gắn thẻ hệ (Kim, Mộc, Thủy, Hỏa, Thổ, Lôi, Băng, Phong, Ám, Vô sắc) và thêm toàn bộ trong 1 chạm.
-* **Tooltip & Icon chuẩn game:** Hiển thị ảnh vật phẩm, hình dáng mảnh Kinh mạch, chiêu thức, chỉ số bị động, công thức luyện chế và trạng thái đã thuộc bí phương.
-* **💬 Hỏi Đáp Đồ (Offline 100%):** Hỏi tự nhiên về đan dược tặng Đạo lữ/Con cái tăng tu vi, công pháp hợp linh căn, đan tăng thọ nguyên... kèm nút `+ Thêm` trực tiếp.
-* **🗑 Dọn Túi Nhanh:** Tự động bảo vệ đồ đang lắp ở mọi Bộ Kinh Mạch (1–3), đồ thuộc bộ đồ đang gom, Trang bị, Bản mệnh, Dị Hỏa, Vật theo kiếp, Nhiệm vụ, Món ★ và Đồ đã khóa.
-
-### 🐾 2. Linh Thú
-* Quản lý **Chuồng đang nuôi** (nhận diện chính xác Ngự thú xuất chiến qua `fieldFamiliars`), nâng **Max Đồng Bộ** (cảnh giới, tư chất, thân mật, ô kỹ năng/đặc tính/bị động).
-* **Triệu hồi mới:** Lọc theo hệ, nhóm (Linh thú, Trùng, Hồn, Thi khôi), cảnh giới gốc và tùy chọn cảnh giới/tư chất khi tạo.
-
-### ⚡ 3. Nhân Vật
-* Chỉnh Cảnh giới, Tiểu cảnh giới, Tuổi, khôi phục Thọ nguyên đã mất.
-* Xóa **Dược kháng**, xóa **Sẹo đột phá** & chữa ô kinh mạch bị tổn, thúc chín & thu hoạch Linh điền.
-* Chỉnh nhanh toàn bộ tài nguyên (Linh thạch, Cống hiến, Điểm luân hồi, Tu vi, Lịch luyện, Túc tuệ, Ô túi thêm...) và 6 chỉ số gốc + xóa Tâm ma / Thương thế / Hỏa độc / Nghiệp ma / Bình cảnh.
-* Đổi **Linh căn**, **Thể chất**, Max Ý cảnh tất cả hệ, Max Danh vọng, xóa Thù oán & Truy sát.
-
-### 🌀 4. Kinh Mạch & Bản Mệnh
-* Đả thông 100% ô kinh mạch, Lĩnh ngộ 100% đồ đang lắp, Phủ màu kinh mạch.
-* Công cụ nhanh cho **Pháp bảo bản mệnh** (Chữa chấn tổn, Max Tâm huyết, Max bậc Dị văn), Max Dị Hỏa, Max 4 Nghề, Học hết Bí phương, Phẩm chất Hoàn Mỹ.
-* **🧠 Tự Xếp Kinh Mạch Chuẩn Game:**
-  * Tính trực tiếp bằng `computeMeridianEffects` gốc của game, hỗ trợ **Bộ 1–3** và **3 mục tiêu** (*Chiến đấu*, *Bế quan*, *Đột phá*).
-  * Thuật toán xếp đa lượt kết hợp so sánh 2 chiến lược, ưu tiên tuyệt đối các món chọn **Luôn giữ**, hỗ trợ Ghim vị trí / Luôn bỏ / Đồ túi & Đồ kho, xem trước bảng chênh lệch 7 chỉ số và **Undo 3 bước**.
-
-### 👨‍👩‍👧 5. Gia Tộc
-* **🎓 Bồi Dưỡng:** Quản lý Con ruột, Con nuôi, Cháu, Đồ đệ, Đạo lữ; tăng cảnh giới, đồng bộ & chữa thương, tẩy Thiên linh căn, đổi Thể chất, trẻ hóa về 20 tuổi, hồi sinh và **🎁 Tặng quà trực tiếp từ túi**.
-* **💍 Hôn Sự & Hậu Duệ:** Bật **Cầu tự 100%** (0 hồi chiêu), nhân tỉ lệ sinh cháu (`GRANDCHILD_FACTOR` ×1/×2/×3/×5), bộ lọc **Kén dâu/rể** chấm điểm Môn đăng hộ đối, tìm mối / chỉ hôn / gỡ duyên & Thiệp báo hỷ.
-* **🌳 Gia Phả & Thu Nhận:** Xem cây gia phả 3 đời + soi quan hệ (`bondsOf`), nhận Con nuôi / thu Đồ đệ nhanh ngoài thế giới.
-* **📍 Vị Trí & Cảnh Báo:** Tự động cảnh báo thành viên sắp hết thọ nguyên (≥80%) hoặc đã mất, kèm nút bay tới vị trí.
-
-### 🏡 6. Động Phủ, Trang Viên & Động Thiên *(Mới ở v3.5.0)*
-* **🏡 Động Phủ:** Theo dõi toàn bộ Động phủ sở hữu, số ô linh điền chín/đang trồng, thúc chín 1 chạm, thu hoạch tại chỗ, sửa & Max Phủ/Trận, bay tới nhanh.
-* **🌾 Trang Viên (`progress/estate`):** Thu hoạch toàn bộ Trang viên (`collectEstate`), làm mới & hoàn thành việc vặt (`choresOf` / `doChore`), chăm sóc ruộng (`tendSeatField`) và mở khóa khu vực Trang viên.
-* **🌌 Động Thiên (`world/haven`):** Xem toàn bộ Động Thiên / Hải vực ẩn, mở biết tọa độ (`learnHaven`), bay tới cổng (`havenAnchorPort`), vào thẳng (`enterHaven`) và rời Động Thiên (`exitHaven`).
-* **📦 Kho Phủ:** Xem đồ cất trong kho các Động phủ (kèm icon + tooltip) và **Rút 1 / Rút hết** trực tiếp về túi đồ từ xa.
-
-### 🏯 7. Tông Môn
-* **🏛 Phát Triển:** Xem bậc tông, độ phồn thịnh, trạng thái tội lỗi; Max cấp bậc & +100k công tích, xóa tội lỗi & hạn vắng mặt, reset hồi chiêu Bổng lộc/Tiến cử/Nhiệm vụ, đẩy Phồn thịnh, Thăng bậc tông môn, Lấp đầy ghế trống.
-* **👥 Nhân Sự:** Tìm thành viên trong tông, tăng cảnh giới, trẻ hóa, Max hảo cảm từng người hoặc cả tông.
-* **🕊 Ngoại Giao & Chiến Sự:** Ký hòa ước / Thắng nhanh khi có chiến tranh; lọc thế lực (Thù địch, Đồng minh, Chư hầu), đổi quan hệ về Trung lập / Đồng minh và bay tới bản đồ.
-
-### 🧭 8. Radar & NPC
-* Quét **Sự kiện & Đấu giá hội** (kèm thời gian còn lại & phần thưởng), **Bãi Yêu thú & Linh dược** gần nhất, **Tông môn** (lọc đang tuyển đồ, hợp linh căn, Chính/Tà), **Mở toàn bộ sương mù bản đồ**.
-* Quản lý **Đạo lữ & NPC**, kết Đạo lữ, trẻ hóa, bật Cầu tự 100%, hồi sinh, bay tới vị trí.
-
-### ⚙ 9. Hệ Thống
-* **💾 Điểm Lưu Cứu Hộ 1 Chạm** (`exportSave` / `importSave`) lưu cục bộ để quay xe an toàn.
-* **🛡 Kiểm tra API game** & xuất báo lỗi nhanh.
-* **🔄 Tự động cập nhật mod** trực tiếp từ GitHub + tùy chỉnh **Phím tắt** mở bảng (`F8`, `F9`, `Alt+K`, `~`).
+**Kho Bảo Vạn Kiếp · All-in-One** là bộ công cụ hỗ trợ toàn diện dành cho **Vạn Kiếp Tu Tiên** (tương thích mốc `v0.3.7b` · API `v1`), được thiết kế theo tiêu chí **chuyên sâu — bám sát API lõi của game — bền bỉ và an toàn cho ngọc giản lưu kiếp**.
 
 ---
 
-## 📥 Hướng dẫn cài đặt
+## 🧭 Tổng Quan 10 Đại Pháp Đàn (Hệ Thống Tab)
 
-1. Tải file `kho-bao-van-kiep-v3.5.0.zip` mới nhất tại mục **[Releases](https://github.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/releases)**.
-2. Mở game Tu Tiên → vào mục **Quản lý Mod** → chọn **Cài đặt từ file `.zip`** (hoặc kéo thả file `.zip` vào).
-3. Tải lại trang game. Nút nổi **✦ Kho Bảo** sẽ xuất hiện ở góc dưới bên trái (có thể kéo thả tự do), hoặc bấm phím **`F8`** để mở/đóng nhanh.
-
-### 🔄 Tự động cập nhật
-* Mặc định mod đã trỏ sẵn tới `version.json` trên nhánh `main` của repo này.
-* Khi có bản mới, nút **✦ Kho Bảo** sẽ hiện chấm xanh lá; chỉ cần vào tab **⚙ Hệ Thống** → bấm **⬇ Cài bản mới ngay** là xong.
+| Tab | Công Năng Trọng Tâm |
+| :--- | :--- |
+| **📦 Kho Đồ** | Tra cứu toàn kho vật phẩm, lọc 2 tầng & lọc hệ chặt, sắp xếp *Phù hợp bản thân*, **Trợ lý Hỏi Đáp Offline 100%**, Dọn túi thông minh tự động bảo hộ đồ đang dùng/bộ kinh mạch/bộ đồ. |
+| **🐾 Linh Thú** | Quản lý chuồng nuôi, nhận diện Ngự thú xuất chiến, nâng Max đồng bộ và triệu hồi mới linh thú / trùng / hồn / thi khôi. |
+| **⚡ Nhân Vật** | Điều chỉnh cảnh giới, tuổi thọ, chỉ số, linh căn, thể chất, xóa dược kháng & sẹo đạo cơ, nâng danh vọng và ý cảnh. |
+| **🌀 Kinh Mạch** | Đả thông 100% ô, lĩnh ngộ toàn bộ đồ đang lắp, phủ màu hệ và **Tự Xếp Kinh Mạch đa lượt** chuẩn `computeMeridianEffects` cho Bộ 1–3 (3 mục tiêu: *Chiến đấu · Bế quan · Đột phá*, hoàn tác 3 bước). |
+| **⚔ Bản Mệnh** *(Mới)* | Tế luyện Pháp Bảo Bản Mệnh chuyên sâu: luyện/đổi phôi chuẩn thiên phú (`innate`), hỗ trợ phôi P8 an toàn, thăng phẩm, quản lý 35 Dị văn & Biến dị, reset lượt Huyết luyện và luyện hóa Dị Hỏa. |
+| **👨‍👩‍👧 Gia Tộc** | Bồi dưỡng đạo lữ/con cháu/đồ đệ, tặng quà hợp ý 1 chạm, Hôn sự & Hậu duệ (Cầu tự 100%, tỉ lệ sinh cháu, kén dâu rể), Cây gia phả, Thu nhận thiên kiêu và Cảnh báo tuổi thọ. |
+| **🏡 Động Phủ** | Quản lý Động phủ, Linh điền, Trận pháp hộ phủ, Quản trị Gia tộc/Trang viên (`admin/*`, `progress/estate`), khám phá Động Thiên (`world/haven`) và rút đồ Kho phủ từ xa. |
+| **🏯 Tông Môn** | Phát triển phồn thịnh, Nội vụ Chưởng môn (ngân khố, công trình, công xưởng, hội nghị), Nhân sự & Chiêu mộ thiên kiêu, Ngoại giao – Chư hầu – Chiến sự và Kho tông từ xa. |
+| **🧭 Radar & NPC** | Quét cơ duyên, Đấu giá hội, Tông môn tuyển đồ, tra cứu NPC toàn giới kèm ghim tọa độ & bay camera trực tiếp trên bản đồ. |
+| **⚙ Hệ Thống** | **Cầu dao cô lập lỗi** riêng từng tab, Hoàn tác thao tác (Undo), tùy chỉnh phím tắt (mặc định `F8`) và **Tự cập nhật 1 chạm** từ GitHub. |
 
 ---
 
-## ⚠️ Lưu ý
-* Sau khi chỉnh sửa chỉ số, vật phẩm hoặc dữ liệu lưu, nhớ bấm **Lưu tiến trình** trong game.
-* Nên tạo **Điểm Lưu Cứu Hộ 1 Chạm** ở tab `⚙ Hệ Thống` trước khi thử nghiệm các thay đổi lớn.
+## ⚔ Điểm Sáng Phiên Bản `v3.5.1` — Pháp Bảo Bản Mệnh Chuyên Sâu
+
+* **Luyện & Đổi Phôi Chuẩn API Game:** Chọn bất kỳ Pháp khí/Pháp bảo nào từ Túi đồ hoặc Toàn kho, tự động xếp món *Hợp Linh căn* lên đầu và khởi tạo đủ trường `innate` (Thiên phú phôi) qua `character/natalRunes.innateRuneOf`.
+* **Hỗ Trợ Phôi P8 (Nghịch Thiên) Bền & An Toàn:** Giữ nguyên 100% phôi P8 (chỉ số gốc, linh lực, chiêu thức) đồng thời khóa trần `grade = 7` (`base = 6`) theo đúng `balance/natal` của game — triệt tiêu hoàn toàn lỗi `-NaN năm` khi Huyết luyện và bảo toàn file save kể cả khi tắt mod hoặc game cập nhật.
+* **Tế Luyện & Thăng Phẩm Toàn Diện:** Theo dõi thanh tiến độ Tâm huyết chuẩn mốc `NATAL_TIER_EXP` (`30 / 90 / 200`), thăng phẩm, biến dị Thiên phú phôi, chữa chấn tổn, **Reset lượt Huyết luyện** (`nv.natalTemper`), lĩnh ngộ 100% và tháo phôi trả về túi.
+* **35 Dị Văn & Biến Dị:** Đọc trực tiếp danh sách Dị văn, phân nhóm và mô tả từ `character/natalRunes`; hỗ trợ ngộ nhanh Bậc 4, bật/tắt **Biến dị (`mutant`)** và khắc/gỡ đúng giới hạn khe `natalSlotCount`.
+* **Dị Hỏa & Ôn Dưỡng:** Luyện hóa nhanh toàn bộ Dị Hỏa lên Bậc 9, xóa sạch Hỏa độc và nâng nghề Luyện Bảo lên Bậc 4.
+
+---
+
+## 📥 Hướng Dẫn Cài Đặt & Cập Nhật
+
+### Cài đặt mới
+1. Tải file `kho-bao-van-kiep-v3.5.1.zip` tại mục **Releases**.
+2. Mở game **Vạn Kiếp Tu Tiên** → vào mục **Quản lý Mod** → nạp trực tiếp file `.zip`.
+3. Tải lại trang, nhấn nút nổi **✦ Kho Bảo** ở góc trái dưới hoặc bấm phím **`F8`** để mở bảng điều khiển.
+
+### Tự động cập nhật (từ bản cũ lên `v3.5.1`)
+* Mở **Kho Bảo → ⚙ Hệ Thống → Kiểm tra bản mới → Cài đặt ngay**, sau đó tải lại trang để hoàn tất.
+* Liên kết kiểm tra phiên bản mặc định:
+  ```text
+  [https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/version.json](https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/version.json)
