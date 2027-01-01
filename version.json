@@ -1,6 +1,7 @@
 {
   "version": "3.5.0",
+  "gameVersion": "0.3.7b",
   "jsUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/main.js",
   "yamlUrl": "https://raw.githubusercontent.com/SkyOcean-PTD/kho-bao-van-kiep-tu-tien/main/mod.yaml",
-  "changelog": "Thêm tab 🏡 Động Phủ (Linh điền, Trang viên progress/estate, Động thiên world/haven, rút Kho từ xa); nâng cấp Xếp Kinh Mạch đa lượt & ưu tiên món Luôn giữ; sửa lỗi hiển thị Tội lỗi, Bậc tông & tên thế lực ở tab 🏯 Tông Môn."
+  "changelog": "Tương thích Game 0.3.7b · Xóa cảnh báo mod.yaml (apiVersion/entry) · Thêm tab Động Phủ, Trang Viên & Động Thiên · Tối ưu Tự Xếp Kinh Mạch đa lượt · Sửa hiển thị Tông Môn."
 }

@@ -1,6 +1,6 @@
 # ✦ Kho Bảo Vạn Kiếp · All-in-One
 
-> **Phiên bản hiện tại:** `v3.5.0` · **Mốc game tương thích:** `0.3.7a` · **API:** `v1`  
+> **Phiên bản hiện tại:** `v3.5.0a` · **Mốc game tương thích:** `0.3.7b` · **API:** `v1`  
 > Bộ công cụ hỗ trợ toàn diện cho game Tu Tiên, thiết kế theo kiến trúc siêu bền (**TT.core Proxy** tự dò hàm + **Cầu dao cô lập lỗi** theo từng tab + **Tự động cập nhật 1 chạm**).
 
 ---

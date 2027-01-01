@@ -1,7 +1,5 @@
 id: bang_tu_tien_pham
 name: Kho Bảo Vạn Kiếp · All-in-One
 version: 3.5.0
-apiVersion: 1
-entry: main.js
 author: SkyOcean-PTD
 description: Kho Bảo Vạn Kiếp All-in-One v3.5.0 - Động Phủ, Trang Viên & Động Thiên + Tối ưu xếp Kinh Mạch đa lượt + Sửa hiển thị Tông Môn
