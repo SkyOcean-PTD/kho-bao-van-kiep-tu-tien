@@ -967,6 +967,7 @@
     weddingCard: null,
     giftTargetId: null,
     giftMode: 'bag',
+    giftCat: 'all',
     giftSearch: '',
     treeSelectedId: null,
     adoptSearch: '',
@@ -4697,7 +4698,7 @@
       const ga = safeGiftAffinity(NInt, ctx, npcObj, base, it);
       const aff = ga !== null ? ga : 0;
       if (tv > 0 || aff > 0 || it.loai === 'dan_duoc' || (npcObj && npcObj.giftLike && it.loai === npcObj.giftLike)) {
-        out.push({ rawKey, base, qty: q, it, ten: it.ten || base, pham: Number(it.pham_cap ?? it.pham) || 1, tv, aff });
+        out.push({ rawKey, base, qty: q, it, ten: it.ten || base, pham: Number(it.pham_cap ?? it.pham) || 1, cat: getItemCategory(base, it), tv, aff });
       }
     });
     out.sort((a, b) => (b.tv - a.tv) || (b.aff - a.aff) || (b.pham - a.pham));
@@ -5352,37 +5353,81 @@
         const b = document.createElement('button');
         b.className = 'kbvk-chip' + (UI_STATE.giftMode === m.id ? ' active' : '');
         b.textContent = m.label;
-        b.onclick = () => { UI_STATE.giftMode = m.id; renderModal(); };
+        b.onclick = () => { UI_STATE.giftMode = m.id; UI_STATE.giftCat = 'all'; renderModal(); };
         modeRow.appendChild(b);
       });
-      let inpGS = null;
-      if (UI_STATE.giftMode === 'find') {
-        inpGS = document.createElement('input');
-        inpGS.type = 'text'; inpGS.className = 'kbvk-input'; inpGS.style.flex = '1';
-        inpGS.placeholder = 'Lọc thêm theo tên món...';
-        inpGS.value = UI_STATE.giftSearch;
-        modeRow.appendChild(inpGS);
-      }
+      const inpGS = document.createElement('input');
+      inpGS.type = 'text'; inpGS.className = 'kbvk-input'; inpGS.style.flex = '1';
+      inpGS.placeholder = 'Lọc thêm theo tên món...';
+      inpGS.value = UI_STATE.giftSearch;
+      modeRow.appendChild(inpGS);
       gBox.appendChild(modeRow);
+
+      const catRow = document.createElement('div');
+      catRow.className = 'kbvk-chips';
+      catRow.style.maxHeight = '64px';
+      gBox.appendChild(catRow);
 
       const gList = document.createElement('div');
       gList.className = 'kbvk-list'; gList.style.maxHeight = '165px';
 
+      function matchGiftCat(gf, catKey) {
+        if (catKey === 'all') return true;
+        if (catKey === '__liked') return !!gf._isLk;
+        if (catKey === '__tuvi') return (Number(gf.tv) || 0) > 0;
+        return gf.cat === catKey;
+      }
+
+      function renderGiftCatChips(pool) {
+        catRow.innerHTML = '';
+        if (!pool.length) return;
+        const counts = {};
+        let likedCnt = 0;
+        let tuviCnt = 0;
+        pool.forEach((gf) => {
+          if (gf._isLk) likedCnt++;
+          if ((Number(gf.tv) || 0) > 0) tuviCnt++;
+          const c = gf.cat || 'khac';
+          counts[c] = (counts[c] || 0) + 1;
+        });
+        const opts = [{ id: 'all', label: `Tất cả (${pool.length})` }];
+        if (likedCnt > 0) opts.push({ id: '__liked', label: `💖 Hợp ý (${likedCnt})` });
+        if (tuviCnt > 0) opts.push({ id: '__tuvi', label: `📈 Tăng tu vi (${tuviCnt})` });
+        Object.keys(counts)
+          .sort((a, b) => (counts[b] - counts[a]) || a.localeCompare(b, 'vi'))
+          .forEach((c) => {
+            opts.push({ id: c, label: `${TYPE_LABELS[c] || c} (${counts[c]})` });
+          });
+        if (!opts.some((o) => o.id === UI_STATE.giftCat)) UI_STATE.giftCat = 'all';
+        opts.forEach((o) => {
+          const b = document.createElement('button');
+          b.className = 'kbvk-chip' + (UI_STATE.giftCat === o.id ? ' active' : '');
+          b.textContent = o.label;
+          b.onclick = () => { UI_STATE.giftCat = o.id; refreshGiftBox(); };
+          catRow.appendChild(b);
+        });
+      }
+
       function refreshGiftBox() {
         gList.innerHTML = '';
         if (UI_STATE.giftMode === 'bag') {
-          const gifts = getBagGiftsForNpc(ctx, nv, gObj);
+          const rawGifts = getBagGiftsForNpc(ctx, nv, gObj)
+            .filter((gf) => !UI_STATE.giftSearch || matchSearch(UI_STATE.giftSearch, gf.ten, gf.base, getItemDesc(gf.it)))
+            .map((gf) => Object.assign({}, gf, {
+              _isLk: !!(likeInfo.key && (gf.it && (gf.it.loai === likeInfo.key || gf.cat === likeInfo.key)))
+            }));
+          renderGiftCatChips(rawGifts);
+          const gifts = rawGifts.filter((gf) => matchGiftCat(gf, UI_STATE.giftCat));
           if (gifts.length === 0) {
-            gList.innerHTML = '<div style="padding:10px;text-align:center;color:#64748b;font-size:12px;">Túi đồ không có đan/quà nào tặng được. Chuyển sang <b>🔍 Tìm đồ hợp ý (Toàn kho)</b> để lấy nhanh!</div>';
+            gList.innerHTML = '<div style="padding:10px;text-align:center;color:#64748b;font-size:12px;">Túi đồ không có đan/quà nào khớp nhóm đang chọn. Chuyển sang <b>🔍 Tìm đồ hợp ý (Toàn kho)</b> để lấy nhanh!</div>';
           } else {
-            gifts.slice(0, 35).forEach((gf) => {
-              const isLk = !!(likeInfo.key && (gf.it && (gf.it.loai === likeInfo.key || getItemCategory(gf.base, gf.it) === likeInfo.key)));
+            gifts.slice(0, 40).forEach((gf) => {
               const r = document.createElement('div');
               r.className = 'kbvk-item';
               const left = document.createElement('div');
               left.style.cursor = 'help';
-              left.innerHTML = `<b style="color:${GRADE_COLORS[gf.pham] || '#f1f5f9'}">${gf.ten}</b>${isLk ? ' <span class="kbvk-fit-tag">Hợp ý</span>' : ''} <span class="kbvk-item-meta">×${gf.qty} · Tu vi +${fmtNumVi(gf.tv, true)} · HC +${gf.aff}</span>`;
-              bindItemTooltip(left, { id: gf.rawKey, it: gf.it, ten: gf.ten, pham: gf.pham, elems: getObjElements(gf.it).length ? getObjElements(gf.it) : ['vo_sac'], cat: getItemCategory(gf.base, gf.it) }, nv, ctx);
+              left.innerHTML = `<b style="color:${GRADE_COLORS[gf.pham] || '#f1f5f9'}">${gf.ten}</b>${gf._isLk ? ' <span class="kbvk-fit-tag">Hợp ý</span>' : ''} <span class="kbvk-item-meta">×${gf.qty} · ${TYPE_LABELS[gf.cat] || gf.cat} · Tu vi +${fmtNumVi(gf.tv, true)} · HC +${gf.aff}</span>`;
+              bindItemTooltip(left, { id: gf.rawKey, it: gf.it, ten: gf.ten, pham: gf.pham, elems: getObjElements(gf.it).length ? getObjElements(gf.it) : ['vo_sac'], cat: gf.cat }, nv, ctx);
               const bSend = document.createElement('button');
               bSend.className = 'kbvk-add-one'; bSend.textContent = '🎁 Tặng 1';
               bSend.onclick = () => {
@@ -5395,9 +5440,13 @@
             });
           }
         } else {
-          const cands = findBestGiftsForNpc(ctx, run, gObj, 40, UI_STATE.giftSearch, gId);
+          const allCands = findBestGiftsForNpc(ctx, run, gObj, 9999, UI_STATE.giftSearch, gId).map((gf) => Object.assign({}, gf, {
+            _isLk: !!gf.isLiked
+          }));
+          renderGiftCatChips(allCands);
+          const cands = allCands.filter((gf) => matchGiftCat(gf, UI_STATE.giftCat)).slice(0, 45);
           if (cands.length === 0) {
-            gList.innerHTML = '<div style="padding:10px;text-align:center;color:#64748b;font-size:12px;">Không tìm thấy món hợp ý nào khớp từ khóa.</div>';
+            gList.innerHTML = '<div style="padding:10px;text-align:center;color:#64748b;font-size:12px;">Không tìm thấy món hợp ý nào khớp nhóm hoặc từ khóa.</div>';
           } else {
             cands.forEach((gf) => {
               const r = document.createElement('div');
@@ -5429,7 +5478,7 @@
           }
         }
       }
-      if (inpGS) inpGS.oninput = () => { UI_STATE.giftSearch = inpGS.value; refreshGiftBox(); };
+      inpGS.oninput = () => { UI_STATE.giftSearch = inpGS.value; refreshGiftBox(); };
       refreshGiftBox();
       gBox.appendChild(gList);
       body.appendChild(gBox);
@@ -5530,7 +5579,7 @@
             const btnGift = document.createElement('button');
             btnGift.className = 'kbvk-qbtn'; btnGift.textContent = '🎁 Quà hợp ý';
             btnGift.title = 'Mở danh sách đan/quà đang có trong túi để tặng trực tiếp 1 chạm';
-            btnGift.onclick = () => { UI_STATE.giftTargetId = UI_STATE.giftTargetId === id ? null : id; renderModal(); };
+            btnGift.onclick = () => { UI_STATE.giftTargetId = UI_STATE.giftTargetId === id ? null : id; UI_STATE.giftCat = 'all'; renderModal(); };
 
             const btnClrDrug = document.createElement('button');
             btnClrDrug.className = 'kbvk-qbtn'; btnClrDrug.textContent = '💊 Xóa kháng';
